@@ -2,15 +2,15 @@
 
 在主裏成家：適婚聖徒用 LINE 或 Google 登入後填寫資料、交託服事的父老；父老瀏覽隱藏姓名的資料庫；系統只告訴聖徒該找哪一位父老交通。
 
-- 網站：https://isaiahovercomer.github.io/marriage-fellowship/
-- 目前版本：v0.2.1（2026/12/24）；後端 v0.2.0
-- 隱私說明：https://isaiahovercomer.github.io/marriage-fellowship/privacy.html
+- 網站：https://greatmystery.pages.dev/ （Cloudflare Pages 專案 `greatmystery`，直接上傳；舊網址 isaiahovercomer.github.io/marriage-fellowship 會自動轉過來）
+- 目前版本：v0.2.2（2026/12/24）；後端 v0.2.0
+- 隱私說明：https://greatmystery.pages.dev/privacy
 
 ## 架構
 
 | 部分 | 位置 |
 |---|---|
-| 前端 | 這個 repo（GitHub Pages，main 分支）。純靜態檔，沒有任何真實資料。 |
+| 前端 | 這個 repo 的 main 分支是原始檔；網站放在 Cloudflare Pages 專案 `greatmystery`。純靜態檔，沒有任何真實資料。 |
 | 後端 | Google Apps Script 網頁應用程式（`Code.gs`），綁定在私人試算表「適婚聖徒資料庫」上。 |
 | 資料 | 試算表分頁：適婚聖徒、服事父老、帳號、登入（隱藏）、紀錄、設定。 |
 | 登入 | LINE（LIFF）與 Google（Google Identity Services）。後端向 LINE／Google 驗證身分後才給資料。 |
@@ -39,16 +39,17 @@
 ## 登入設定
 
 - LINE：Provider「CITC」的 LINE Login channel「活動報名」（Channel ID 2012412693）底下的 LIFF「適婚聖徒交通平台」`2012412693-5fnNq9HK`，Endpoint 是網站網址，scopes openid＋profile。
-- Google：Google Cloud 專案 `marriage-fellowship` 的 Google Auth Platform，對象「外部」、發布狀態「實際運作中」；OAuth 用戶端「marriage-fellowship web」，已授權的 JavaScript 來源 `https://isaiahovercomer.github.io`。沒有上傳標誌、只用基本登入資料，所以不用送審。
+- Google：Google Cloud 專案 `marriage-fellowship` 的 Google Auth Platform，對象「外部」、發布狀態「實際運作中」；OAuth 用戶端「marriage-fellowship web」，已授權的 JavaScript 來源 `https://greatmystery.pages.dev`。沒有上傳標誌、只用基本登入資料，所以不用送審。
 - 後端驗證用的 `googleClientId`、`lineChannelId` 放在試算表「設定」分頁。
 
 ## 改版流程
 
 1. 版本號一起改：`app.js` 的 `VERSIONS`、`sw.js` 的 `CACHE` 與檔名後的 `?v=`、`index.html` 和 `privacy.html` 的 `?v=`。`core.js` 的 `CORE_VERSION` 是後端版本，後端有改才改，並重新部署。
 2. `VERSIONS` 是給所有人看的更新紀錄，只寫新增的功能；管理後台的更新和修正的過程寫在 `CHANGELOG.md`。
-3. 前端：commit、push 到 main，GitHub Pages 自動上線。
-4. 後端有改（`core.js`、`server.js`、`gas/gas.js`）：執行 `sh tools/build-gs.sh`，把 `Code.gs` 貼到 Apps Script 專案，儲存；欄位有增加就執行 `setup`；「部署 → 管理部署作業 → 編輯 → 建立新版本」（網址不變）。
-5. 真實資料只放在私人試算表，不要放進這個 repo，也不要放進測試檔。
+3. 前端：commit、push 到 main；執行 `sh tools/build-site.sh` 產生 `dist/greatmystery-site.zip`，到 Cloudflare 控制台 Workers & Pages → greatmystery → Create deployment 上傳。GitHub Pages 只放 `redirect` 分支（把舊網址轉到新網址）。
+4. 要換網址或部署到新網址之前，先讓使用者選網址。
+5. 後端有改（`core.js`、`server.js`、`gas/gas.js`）：執行 `sh tools/build-gs.sh`，把 `Code.gs` 貼到 Apps Script 專案，儲存；欄位有增加就執行 `setup`；「部署 → 管理部署作業 → 編輯 → 建立新版本」（網址不變）。
+6. 真實資料只放在私人試算表，不要放進這個 repo，也不要放進測試檔。
 
 ## 還沒做的
 

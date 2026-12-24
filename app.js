@@ -1,10 +1,12 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.2.2','2026/12/24','網址改成 greatmystery.pages.dev，比較好記。'],
  ['0.2.1','2026/12/24','新增「隱私說明」頁：收集哪些資料、放在哪裏、誰看得到、怎麼刪除，都寫在這裏。'],
  ['0.2.0','2026/12/24','可以用 LINE 或 Google 登入，填寫的資料會安全地存起來；可以安裝到手機主畫面；換上晨光風格的新畫面。'],
  ['0.1.0','2026/12/24','設計預覽。']];
-const DEMO=!CFG.api&&!/github\.io$/.test(location.hostname);   // 正式網址上不啟用示範模式
+const LIVE_HOST=/(^|\.)(pages\.dev|github\.io|loc\.cc)$/.test(location.hostname);   // 正式網址
+const DEMO=!CFG.api&&!LIVE_HOST;   // 正式網址上不啟用示範模式
 const STATUS={open:'開放推薦中',talk:'交通中',pause:'暫停'};
 const VIS_S={t:'不公開',age:'其他父老只看年次',pub:'會顯示給被推薦者',photo:'由我決定'};
 const S={user:null,session:'',view:'login',step:0,sel:null,from:null,doc:null,open:null,showMiss:false,auto:{},imp:'',

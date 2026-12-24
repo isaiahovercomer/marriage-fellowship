@@ -2,6 +2,13 @@
 
 給維護的人看的紀錄：修正、管理後台的更新、部署。給所有人看的更新紀錄在 `app.js` 的 `VERSIONS`。
 
+## v0.2.2（2026/12/24）
+
+- 網址改為 https://greatmystery.pages.dev/ （使用者選定）。前端搬到 Cloudflare Pages 專案 `greatmystery`（直接上傳），新增 `_headers` 與 `tools/build-site.sh`。
+- LINE LIFF 的 Endpoint、Google 登入的 JavaScript 來源與品牌頁連結都改成新網址。
+- 舊網址 isaiahovercomer.github.io/marriage-fellowship 改由 `redirect` 分支轉址。
+- 正式網址判斷加上 pages.dev（正式網址不啟用示範模式）。
+
 ## v0.2.1（2026/12/24）
 
 - 新增 `privacy.html`（個人資料與隱私說明），頁尾加上連結。
