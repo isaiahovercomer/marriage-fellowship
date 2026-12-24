@@ -27,10 +27,11 @@ function demoSeed(){
   accounts:[{id:'A001',role:'admin',name:'示範站長',email:'demo-admin@example.com',googleSub:'d-admin',lineSub:'',picture:'',first:'2026/12/01 08:00',last:'2026/12/24 09:00',count:12,saintId:'',elder:'',note:''},
    {id:'A002',role:'elder',name:'王恩典',email:'',googleSub:'',lineSub:'d-elder',picture:'',first:'2026/12/02 20:10',last:'2026/12/23 21:30',count:5,saintId:'',elder:'王恩典',note:''},
    {id:'A003',role:'saint',name:'方以安',email:'',googleSub:'',lineSub:'d-saint',picture:'',first:'2026/12/05 22:00',last:'2026/12/22 22:40',count:7,saintId:'S001',elder:'',note:''},
+   {id:'A005',role:'manager',name:'示範管理者',email:'demo-manager@example.com',googleSub:'d-manager',lineSub:'',picture:'',first:'2026/12/20 10:00',last:'2026/12/24 08:00',count:3,saintId:'',elder:'',note:''},
    {id:'A004',role:'saint',name:'小羊',email:'',googleSub:'',lineSub:'d-new',picture:'',first:'2026/12/23 19:05',last:'2026/12/23 19:05',count:1,saintId:'',elder:'',note:''}],
   sessions:[],
   logs:[{time:'2026/12/23 21:30',acct:'A002',name:'王恩典',action:'登入',target:'',detail:'LINE'},{time:'2026/12/22 22:41',acct:'A003',name:'方以安',action:'修改自己的資料',target:'S001',detail:'其他條件'},{time:'2026/12/20 20:00',acct:'A001',name:'示範站長',action:'修改設定',target:'',detail:'推薦開關'}],
   settings:{adminEmails:'demo-admin@example.com',recOpen:'是',verseText:'',verseRef:''}};
 }
-var DEMO_WHO={saint:{sub:'d-saint',name:'方以安',provider:'line'},elder:{sub:'d-elder',name:'王恩典',provider:'line'},admin:{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com',provider:'google'}};
-var DEMO_BAR='<span>示範模式：人名、電話都是虛構的。切換身分</span><div class="seg" role="group" aria-label="示範身分"><button type="button" data-demo="saint">適婚聖徒</button><button type="button" data-demo="elder">父老</button><button type="button" data-demo="admin">站長</button><button type="button" data-demo="">登入頁</button></div>';
+var DEMO_WHO={saint:{sub:'d-saint',name:'方以安',provider:'line'},elder:{sub:'d-elder',name:'王恩典',provider:'line'},manager:{sub:'d-manager',name:'示範管理者',email:'demo-manager@example.com',provider:'google'},admin:{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com',provider:'google'}};
+var DEMO_BAR='<span>示範模式：人名、電話都是虛構的。切換身分</span><div class="seg" role="group" aria-label="示範身分"><button type="button" data-demo="saint">適婚聖徒</button><button type="button" data-demo="elder">父老</button><button type="button" data-demo="manager">管理者</button><button type="button" data-demo="admin">站長</button><button type="button" data-demo="">登入頁</button></div>';

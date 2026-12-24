@@ -84,6 +84,7 @@ th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;verti
 th{font-weight:700;white-space:nowrap;color:var(--ink2);font-size:13.5px}
 td.nw{white-space:nowrap}
 table.wide{min-width:600px}table.wide td:first-child{min-width:9.5em}
+table.vist{min-width:0}table.vist td{vertical-align:middle}table.vist td:first-child{width:46%}table.vist select{width:100%}
 tr.click{cursor:pointer}tr.click:hover td{background:#FFF8EE}
 ul.plain{margin:0;padding-left:1.25em}ol.plain{margin:0;padding-left:1.4em}
 

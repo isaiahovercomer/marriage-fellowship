@@ -1,6 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.4.0','2026/12/25','填表時每一欄旁邊，會照最新的設定標出這一欄開放給誰看；「配對方式與資料保護」也會列出只給信託父老看的欄位。'],
  ['0.3.1','2026/12/25','信息選讀放上「青年聖徒在婚姻與擇配上應有的認識」三篇，可以直接在網站裏閱讀。'],
  ['0.3.0','2026/12/25','可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面；信息選讀放上《初信造就》婚姻、擇配、夫婦三篇的連結。'],
  ['0.2.3','2026/12/24','分享連結時的預覽縮圖換成新版，寫上網址，在 LINE 裏被裁成方形也看得到標題。'],
@@ -104,10 +105,13 @@ function signOut(silent){
  go('login');if(silent)toast('登入已過期，請重新登入。');
 }
 const isAdmin=()=>!!S.user&&S.user.role==='admin';
-const isElder=()=>!!S.user&&(S.user.role==='elder'||S.user.role==='admin');
+const isStaff=()=>!!S.user&&(S.user.role==='admin'||S.user.role==='manager');   // 站長、管理者：會載入管理用的程式
+const isElder=()=>!!S.user&&(S.user.role==='elder'||isStaff());
+// 這一欄其他父老看不看得到：預設照欄位表，管理者可以在「公開設定」調整
+function visOf(f){if(f.vis==='pub'||f.vis==='photo')return f.vis;const m=(S.set&&S.set.vis)||(S.eSet&&S.eSet.vis)||(S.pub&&S.pub.vis);return m&&(f.k in m)?m[f.k]:(f.vis||'')}
 async function enter(want){
  const r=S.user.role;
- if(r==='admin'){if(!window.ADMIN_LOADED)await loadScript('admin.js?v='+VERSIONS[0][0]);await loadAdmin();go(want&&allowed(want)?want:'admin')}
+ if(r==='admin'||r==='manager'){if(!window.ADMIN_LOADED)await loadScript('admin.js?v='+VERSIONS[0][0]);await loadAdmin();go(want&&allowed(want)?want:(r==='admin'?'admin':'saints'))}
  else if(r==='elder'){await loadElder();go(want&&allowed(want)?want:'elder')}
  else{await loadMine();go(want&&allowed(want)?want:'home')}
 }
@@ -115,11 +119,11 @@ async function loadMine(){const j=await api('myProfile');S.my=j.saint;S.pub=j.se
 async function loadElder(){const j=await api('elderData');S.eSaints=j.saints;S.eSet=j.settings;S.user=j.user}
 function nav(){
  if(!S.user)return [['login','登入'],['vision','信息選讀'],['testimony','見證選集']];
- if(isAdmin()&&window.ADMIN_NAV)return ADMIN_NAV.concat([['elder','父老入口'],['mine','我服事的聖徒'],['vision','信息選讀'],['testimony','見證選集']]);
+ if(isStaff()&&window.ADMIN_NAV)return (isAdmin()?ADMIN_NAV:MANAGER_NAV).concat([['elder','父老入口'],['mine','我服事的聖徒'],['vision','信息選讀'],['testimony','見證選集']]);
  if(S.user.role==='elder')return [['elder','資料庫'],['mine','我服事的聖徒'],['vision','信息選讀'],['testimony','見證選集']];
  return [['home','首頁'],['form','我的資料'],['match','為我推薦'],['vision','信息選讀'],['testimony','見證選集']];
 }
-const allowed=v=>v==='rules'||nav().some(n=>n[0]===v)||(isAdmin()&&['saint','fields','form'].indexOf(v)>=0);
+const allowed=v=>v==='rules'||nav().some(n=>n[0]===v)||(isStaff()&&['saint','fields','form'].indexOf(v)>=0);
 
 // ───────── 共用畫面元件 ─────────
 const eLabel=p=>p.eName?esc(p.eName)+esc(p.eTitle||''):'（還沒填服事者）';
@@ -170,7 +174,7 @@ function fieldOf(k){const st=editSteps();for(const s of st)for(const f of s.f)if
 function field(f,p){
  if(!fieldShown(f,p))return '';
  const v=p[f.k],id='f_'+f.k,miss=S.showMiss&&f.req&&!fieldFilled(p,f),grp=['one','many','photos'].includes(f.ty);
- const tg=`${f.req?'<b class="req">＊</b>':''}${S.auto[f.k]?'<em class="auto">自動帶入</em>':''}${f.vis?`<em class="vis">${VIS_S[f.vis]}</em>`:''}`;
+ const tg=`${f.req?'<b class="req">＊</b>':''}${S.auto[f.k]?'<em class="auto">自動帶入</em>':''}${visOf(f)?`<em class="vis">${VIS_S[visOf(f)]}</em>`:''}`;
  if(f.ty==='check')return `<div class="fld ${miss?'miss':''}"><label class="chk lab"><input type="checkbox" id="${id}" data-k="${f.k}" ${v?'checked':''}><span>${f.l}${tg}</span></label>${miss?'<p class="err">請勾選這一項</p>':''}</div>`;
  let c;
  if(f.ty==='one'||f.ty==='many')c=`<div class="chips" role="group" aria-label="${esc(f.l)}">${f.o.map(o=>`<button type="button" class="chip" data-k="${f.k}" data-v="${esc(o)}" aria-pressed="${f.ty==='one'?v===o:has(v,o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -342,8 +346,8 @@ function vDetail(p,adminMode){
  const secs=STEPS.filter(st=>full||st.id!=='elder').map(st=>{
   const rows=st.f.filter(f=>f.ty!=='check'&&f.ty!=='photos'&&fieldShown(f,p)).map(f=>{
    let d;
-   if(!full&&f.vis==='t')d='<span class="lock">不公開，請洽他的父老</span>';
-   else if(!full&&f.vis==='age'){const a=age(p);d=(a!=null?a+' 歲（':'（')+esc(String(p.birth||'').slice(0,4))+' 年次）'}
+   if(!full&&visOf(f)==='t')d='<span class="lock">不公開，請洽他的父老</span>';
+   else if(!full&&visOf(f)==='age'){const a=age(p);d=(a!=null?a+' 歲（':'（')+esc(String(p.birth||'').slice(0,4))+' 年次）'}
    else d=val(p,f);
    if(!d||(!full&&f.k==='photoShare'))return '';
    return `<dt>${f.l.replace(/（.*?）/g,'')}</dt><dd>${d}</dd>`}).join('');
@@ -361,7 +365,7 @@ function breakdown(m){
 }
 function suggest(p,all,set){
  const ms=(pairAll(all,set.weights,set.minScore,set.cap)[p.id]||[]);
- return ms.length?ms.map(m=>`<div class="card calm"><div class="row between"><b>${m.b.name&&(m.b._mine||isAdmin()&&S.view==='saint')?esc(m.b.name)+(m.b.gender||''):eLabel(m.b)+' 服事的'+(m.b.gender||'')}</b><span class="small">契合度 ${m.score}　<span class="code">${esc(m.b.id)}</span></span></div><div class="row">${tags(facts(m.b))}</div>${breakdown(m)}
+ return ms.length?ms.map(m=>`<div class="card calm"><div class="row between"><b>${m.b.name&&(m.b._mine||isStaff()&&S.view==='saint')?esc(m.b.name)+(m.b.gender||''):eLabel(m.b)+' 服事的'+(m.b.gender||'')}</b><span class="small">契合度 ${m.score}　<span class="code">${esc(m.b.id)}</span></span></div><div class="row">${tags(facts(m.b))}</div>${breakdown(m)}
    <div class="row">${contact(m.b)}<button class="btn sm ghost" data-open="${m.b.id}">看對方條件</button></div></div>`).join(''):'<p class="small">目前沒有契合度達標的對象（對方要在「開放推薦中」且已確認）。</p>';
 }
 VIEWS.mine=()=>{
@@ -426,16 +430,18 @@ function vRead(cat,id){
  return readerWrap(cat,doc.blocks.map(b=>b[0]==='ttl'?`<p class="ttl">${esc(b[2])}</p>`:b[0]==='lb'?`<p class="lb">${esc(b[2])}</p>`:b[0]==='o1'?ol('l1',b):b[0]==='o2'?ol('l2',b):b[0]==='o3'?ol('l3',b):`<p class="${b[0]==='sc'?'sc':'ds'}">${esc(b[2])}</p>`).join(''),'msg');
 }
 VIEWS.vision=()=>vDocs('vision');VIEWS.testimony=()=>vDocs('testimony');
+const hiddenList=()=>FIELDS.filter(f=>f.vis!=='t'&&f.ty!=='check'&&visOf(f)==='t').map(f=>f.l.replace(/（.*?）/g,''));
 VIEWS.rules=()=>`<section><h1>配對方式與資料保護</h1></section>
  <section class="card"><h2>${ic('sun')}推薦之後怎麼作</h2><ol class="plain"><li>系統按契合度列出最多三位，只顯示對方父老的姓名、電話與一個編號。推薦是成對的，對方也會看到您父老的姓名與電話。</li><li>先和自己的父老交通，再由兩位父老彼此聯絡；父老用編號就能查到是哪一位聖徒。</li><li>父老看過雙方條件、禱告後，再決定要不要安排認識。</li><li>開始交通後，把狀態改成「交通中」，就不會再被推薦。</li></ol></section>
  <section class="card"><h2>${ic('shield','g')}誰看得到什麼</h2><div class="tw"><table class="wide"><thead><tr><th>資料</th><th>本人</th><th>信託父老與負責服事的弟兄</th><th>其他父老</th><th>被推薦的聖徒</th></tr></thead><tbody>
   <tr><td>姓名、電話、LINE</td><td>看得到</td><td>看得到</td><td>不顯示</td><td>不顯示</td></tr>
-  <tr><td>年齡、學經歷、召會生活、心願、家庭、成家想法、對象條件</td><td>看得到</td><td>看得到</td><td>看得到</td><td>不顯示</td></tr>
+  <tr><td>年齡、學經歷、召會生活、心願、家庭、成家想法、對象條件</td><td>看得到</td><td>看得到</td><td>看得到${hiddenList().length?'（下列欄位除外）':''}</td><td>不顯示</td></tr>
   <tr><td>健康資料</td><td>看得到</td><td>看得到</td><td>不顯示</td><td>不顯示</td></tr>
   <tr><td>照片</td><td>看得到</td><td>看得到</td><td>本人開放才看得到</td><td>不顯示</td></tr>
-  <tr><td>信託父老的姓名與電話</td><td>看得到</td><td>看得到</td><td>看得到</td><td>看得到</td></tr></tbody></table></div></section>
+  <tr><td>信託父老的姓名與電話</td><td>看得到</td><td>看得到</td><td>看得到</td><td>看得到</td></tr></tbody></table></div>
+  ${hiddenList().length?`<p class="small">目前只給信託父老看的欄位：${esc(hiddenList().join('、'))}。</p>`:''}<p class="small">第二列的欄位，負責婚姻服事的弟兄可以逐欄改成只給信託父老看。被推薦的一方永遠只看得到父老的姓名與電話。</p></section>
  <section class="card"><h2>${ic('heart')}契合度怎麼算</h2><p>先排除不合適的情形（年齡差超出任一方填的範圍、符合任一方的「不能接受」），再就十個項目計分：${Object.keys(W_LABEL).map(k=>W_LABEL[k]).join('、')}。雙方各算一次再合併，兩邊都合適才會排在前面。</p><p class="small">主觀的條件（例如看得順眼、眼神明亮）不計分，原文交給父老參考。分數只是幫助父老縮小範圍，結果讓神作主。</p></section>
- <section class="card"><h2>${ic('leaf','g')}資料保護</h2><ul class="plain"><li>送出前要勾選同意，資料只用在婚姻服事。</li><li>本人可以隨時修改、暫停，或刪除全部資料。</li><li>配對在後端計算，別人的手機拿不到您的資料。</li><li>每一次查看與修改都留有紀錄。</li></ul></section>`;
+ <section class="card"><h2>${ic('leaf','g')}資料保護</h2><ul class="plain"><li>送出前要勾選同意，資料只用在婚姻服事。</li><li>本人可以隨時修改、暫停，或刪除全部資料。</li><li>配對在後端計算，別人的手機拿不到您的資料。</li><li>每一次查看、修改與匯出都留有紀錄。</li></ul></section>`;
 
 // ───────── 畫面更新 ─────────
 function renderWho(){
@@ -518,7 +524,7 @@ document.addEventListener('click',e=>{
    if(f.ty==='one')p[d.k]=p[d.k]===d.v?'':d.v;
    else{let a=(p[d.k]||[]).slice();if(a.includes(d.v))a=a.filter(x=>x!==d.v);else{a.push(d.v);if(f.ex)a=d.v===f.ex?[f.ex]:a.filter(x=>x!==f.ex)}p[d.k]=a}
    delete S.auto[d.k];S.dirty=true;render();return}
-  if(d.open){const elderSide=S.view==='elder'||S.view==='mine'||!isAdmin();if(S.view!=='elder'&&S.view!=='saint'&&S.view!=='form')S.from=S.view;S.sel=d.open;S.view=elderSide?'elder':'saint';render();window.scrollTo(0,0);return}
+  if(d.open){const elderSide=S.view==='elder'||S.view==='mine'||!isStaff();if(S.view!=='elder'&&S.view!=='saint'&&S.view!=='form')S.from=S.view;S.sel=d.open;S.view=elderSide?'elder':'saint';render();window.scrollTo(0,0);return}
   if(d.status){const j=await api('saveMyProfile',{data:{status:d.status}});S.my=j.saint;S.recs=null;render();toast('狀態已改為「'+STATUS[d.status]+'」');return}
   if(d.doc){S.doc=d.doc;render();window.scrollTo(0,0);return}
   if(d.rd){const r=S.rd;if(d.rd==='size')r.size=Math.max(14,Math.min(30,r.size+ +d.v));else if(d.rd==='font')r.font=r.font==='ming'?'kai':'ming';else r.bg={paper:'green',green:'white',white:'paper'}[r.bg];render();return}

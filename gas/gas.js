@@ -10,9 +10,9 @@ var ACCT_COLS=[['id','帳號編號'],['roleZh','角色'],['name','名稱'],['ema
 var SESS_COLS=[['hash','雜湊'],['acct','帳號編號'],['exp','到期'],['made','建立']];
 var LOG_COLS=[['time','時間'],['acct','帳號編號'],['name','名稱'],['action','動作'],['target','對象'],['detail','內容']];
 var SET_COLS=[['key','項目'],['value','值'],['memo','說明']];
-var SET_MEMO={photoSheetId:'照片存放的試算表（系統自動填，請勿更動）',adminEmails:'站長的 Google 帳號 Email（多位用逗號分開）',recOpen:'推薦是否開放給聖徒（是／否）',minPool:'弟兄、姊妹各要累積幾位才開始推薦',minScore:'契合度至少幾分才推薦',cap:'每人最多同時有幾位推薦',weights:'計分比重（由網站的管理後台調整）',verseText:'首頁經節（恢復本原文）',verseRef:'首頁經節出處',googleClientId:'Google 登入用戶端 ID',lineChannelId:'LINE Login Channel ID'};
+var SET_MEMO={vis:'哪些欄位開放給其他父老（由網站的「公開設定」頁調整，請勿手動修改）',photoSheetId:'照片存放的試算表（系統自動填，請勿更動）',adminEmails:'站長的 Google 帳號 Email（多位用逗號分開）',recOpen:'推薦是否開放給聖徒（是／否）',minPool:'弟兄、姊妹各要累積幾位才開始推薦',minScore:'契合度至少幾分才推薦',cap:'每人最多同時有幾位推薦',weights:'計分比重（由網站的管理後台調整）',verseText:'首頁經節（恢復本原文）',verseRef:'首頁經節出處',googleClientId:'Google 登入用戶端 ID',lineChannelId:'LINE Login Channel ID'};
 var STATUS_ZH={open:'開放推薦中',talk:'交通中',pause:'暫停'},STATUS_EN={'開放推薦中':'open','交通中':'talk','暫停':'pause'};
-var ROLE_EN={'站長':'admin','父老':'elder','聖徒':'saint'};
+var ROLE_EN={'站長':'admin','管理者':'manager','父老':'elder','聖徒':'saint'};
 var _ss=null,_tbl={},_mem={};
 // 照片：縮小後的 JPEG 以文字分段存在另一份私人試算表（不佔資料庫的版面，也不需要額外的雲端硬碟權限）
 var PHOTO_FILE='適婚聖徒資料庫－照片（系統使用，請勿更動）',PHOTO_TAB='照片',PHOTO_CHUNK=45000,_ps=null;
@@ -102,6 +102,14 @@ function sheetDb_(){
    return order.map(function(p){var a=g[p][0],b=g[p][g[p].length-1],s='';sh.getRange(a,1,b-a+1,4).getValues().forEach(function(r){if(String(r[0])===p)s+=String(r[3]).slice(1)});return {pid:p,data:s}})},
   deletePhoto:function(pid){var sh=photoSheet_(db,false);if(sh)photoDrop_(sh,photoRows_(sh,0,pid))},
   deletePhotosOf:function(sid){var sh=photoSheet_(db,false);if(sh)photoDrop_(sh,photoRows_(sh,1,sid))},
+  exportAll:function(name,email){   // 另建一份試算表放聖徒與父老資料（不含照片），建在站長的雲端硬碟；有 Email 就分享給按匯出的人檢視
+   var f=SpreadsheetApp.create(name),first=f.getSheets()[0];
+   var copy=function(t,src){var v=ss_().getSheetByName(src).getDataRange().getDisplayValues(),c=v[0].length;t.setName(src);
+    if(c>t.getMaxColumns())t.insertColumnsAfter(t.getMaxColumns(),c-t.getMaxColumns());if(v.length>t.getMaxRows())t.insertRowsAfter(t.getMaxRows(),v.length-t.getMaxRows());
+    t.getRange(1,1,v.length,c).setNumberFormat('@').setValues(v);t.setFrozenRows(1)};
+   copy(first,SHEETS.S);copy(f.insertSheet(),SHEETS.E);
+   if(email){try{f.addViewer(email)}catch(e){}}
+   return f.getUrl()},
   addLog:function(o){if(_mem.L)_mem.L.push(o);put_(SHEETS.L,LOG_COLS,o)},
   logs:function(n){var l=get('L',SHEETS.L,LOG_COLS);return l.slice(-n).reverse()},
   settings:function(){var o={};get('C',SHEETS.C,SET_COLS).forEach(function(r){if(r.key)o[r.key]=r.value});return o},

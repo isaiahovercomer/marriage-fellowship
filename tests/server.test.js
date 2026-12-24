@@ -101,4 +101,40 @@ ok(!JSON.stringify(db.logs(999)).match(/0900-100|163|教育研究所/),'logs car
  c2({action:'adminDeleteSaint',session:ad.session,id:other.id});ok(db2.photosOf(other.id).length===0,'admin deleting a saint deletes photos');
  const lg2=JSON.stringify(db2.logs(999));ok(/新增照片/.test(lg2)&&/刪除照片/.test(lg2)&&!/base64/.test(lg2),'photo logs carry no image data');
 }
+let tgt2;
+// 管理者：能管聖徒與父老資料、公開設定、匯出；拿不到帳號、紀錄、站長設定
+{
+ const db3=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ const c3=q=>JSON.parse(JSON.stringify(h(db3,env,q)));
+ const lg=(p,who)=>c3({action:'login',provider:p,token:JSON.stringify(who)});
+ const ad=lg('google',{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com'}),sa=lg('line',{sub:'d-saint',name:'方以安'}),el=lg('line',{sub:'d-elder',name:'王恩典'});
+ let mg=lg('google',{sub:'g-mgr',name:'管理弟兄',email:'mgr@example.com'});ok(mg.user.role==='saint','new google user starts as saint');
+ ok(c3({action:'adminSaveAccount',session:mg.session,id:mg.user.id,role:'manager'}).error==='FORBIDDEN','cannot promote self');
+ ok(c3({action:'adminSaveAccount',session:ad.session,id:mg.user.id,role:'manager'}).ok,'admin sets manager role');
+ ok(c3({action:'me',session:mg.session}).user.role==='manager','role is manager');
+ const all=c3({action:'adminAll',session:mg.session});
+ ok(all.ok&&all.saints.length>10&&all.elders.length>0&&all.accounts.length===0&&all.logs.length===0&&all.sheetUrl===''&&!('adminEmails' in all.settings)&&!('googleClientId' in all.settings)&&all.settings.vis.name==='t','manager data load has no accounts, logs or owner settings');
+ for(const a of ['adminSaveAccount','adminDeleteAccount','adminSaveSettings'])ok(c3({action:a,session:mg.session,id:'A003',role:'elder',settings:{adminEmails:'x@y'}}).error==='FORBIDDEN','manager blocked from '+a);
+ for(const [who,nm] of [[sa,'saint'],[el,'elder']])for(const a of ['adminAll','saveVisibility','exportSheet','logExport','adminSaveSaint','adminDeleteSaint','adminSaveElder','adminDeleteElder','adminDeletePhoto'])ok(c3({action:a,session:who.session,id:'S002',saint:{id:'S002'},elder:{name:'X'},vis:{edu:'t'}}).error==='FORBIDDEN',nm+' blocked from '+a);
+ const tgt=all.saints.find(x=>x.eName!=='王恩典'&&x.e2Name!=='王恩典'&&x.verified&&x.status==='open'&&x.edu);
+ const sv=c3({action:'adminSaveSaint',session:mg.session,saint:Object.assign({},tgt,{jobTitle:'管理者改過'})});ok(sv.ok&&sv.saint.jobTitle==='管理者改過','manager edits a saint');
+ const se=c3({action:'adminSaveElder',session:mg.session,elder:{name:'新父老',title:'弟兄',phone:'0900-000-999'}});ok(se.ok&&se.elders.some(e=>e.name==='新父老')&&(se.accounts||[]).length===0,'manager adds an elder, gets no accounts');
+ ok(c3({action:'adminDeleteElder',session:mg.session,name:'新父老'}).ok,'manager removes an elder');
+ const seen=()=>c3({action:'elderData',session:el.session}).saints.find(x=>x.id===tgt.id);
+ let v=seen();ok(v.edu===tgt.edu&&!('name' in v)&&!('phone' in v)&&String(v.birth).length===4,'default visibility for another elder');
+ const r1=c3({action:'saveVisibility',session:mg.session,vis:{edu:'t',birth:'t',name:'',phone:'',health:''}});
+ ok(r1.ok&&r1.vis.edu==='t'&&r1.vis.birth==='t'&&r1.vis.name==='t'&&r1.vis.phone==='t'&&r1.vis.health==='t','visibility saved; name, phone, health stay locked');
+ v=seen();ok(!('edu' in v)&&!('birth' in v)&&!('name' in v)&&!('phone' in v)&&!('health' in v),'hidden fields no longer sent to other elders');
+ ok(c3({action:'myProfile',session:sa.session}).settings.vis.edu==='t','saints are told which fields are private');
+ const mine=c3({action:'elderData',session:el.session}).saints.find(x=>x._mine);ok(mine&&('edu' in mine)&&('name' in mine),'trusted elder still sees everything');
+ const r2=c3({action:'saveVisibility',session:mg.session,vis:{edu:'',birth:''}});v=seen();ok(r2.vis.edu===''&&v.edu===tgt.edu&&v.birth===tgt.birth,'fields reopened, full birth date shown when opened');
+ c3({action:'saveVisibility',session:mg.session,vis:{birth:'age',edu:'bogus'}});v=seen();ok(String(v.birth).length===4&&v.edu===tgt.edu,'birth back to year only; bad value treated as open');
+ const ex=c3({action:'exportSheet',session:mg.session});ok(ex.ok&&/^https:/.test(ex.url)&&ex.shared===true&&db3.settings&&true,'manager exports the database');
+ ok(c3({action:'logExport',session:mg.session,id:tgt.id,kind:'pdf'}).ok&&c3({action:'logExport',session:mg.session,id:'S999',kind:'pdf'}).error==='NOT_FOUND','per-person export is logged');
+ db3.savePhoto('PM1',tgt.id,'data:image/jpeg;base64,AAAA');tgt2=db3.saints().find(x=>x.id===tgt.id);tgt2.photos=['PM1'];
+ ok(c3({action:'photos',session:mg.session,id:tgt.id}).photos.length===1&&c3({action:'adminDeletePhoto',session:mg.session,id:tgt.id,pid:'PM1'}).ok,'manager views and deletes photos');
+ ok(c3({action:'adminDeleteSaint',session:mg.session,id:tgt.id}).ok&&!db3.saints().some(x=>x.id===tgt.id),'manager deletes a saint');
+ const lgs=JSON.stringify(c3({action:'adminAll',session:ad.session}).logs);ok(/調整公開範圍/.test(lgs)&&/匯出整個資料庫/.test(lgs)&&/匯出個人資料/.test(lgs),'manager actions appear in the owner log');
+ ok(c3({action:'adminSaveAccount',session:ad.session,id:mg.user.id,role:'saint'}).ok&&c3({action:'adminAll',session:mg.session}).error==='FORBIDDEN','owner can take the manager role away');
+}
 console.log('server tests passed:',n);
