@@ -101,7 +101,12 @@ const D={
 '填您為信託父老的聖徒。確認之後，他們的資料才會交到服事的父老們手中。':'Saints who named you as their serving one. Their profiles are passed to the serving ones only after you confirm.','看完整資料':'Full profile','看配對建議':'Suggestions','等您確認':'Awaiting your confirmation','確認是我服事的聖徒':'Confirm this saint is in my care','找不到這筆資料。':'Profile not found.',
 // 版本紀錄
 '分享連結時的預覽縮圖換成新版，寫上網址，在 LINE 裏被裁成方形也看得到標題。':'New link-preview image with the site address; the title stays visible when LINE crops it to a square.','網址改成 greatmystery.pages.dev，比較好記。':'New, easier address: greatmystery.pages.dev.','新增「隱私說明」頁：收集哪些資料、放在哪裏、誰看得到、怎麼刪除，都寫在這裏。':'New Privacy page: what is collected, where it is kept, who can see it and how to delete it.','可以用 LINE 或 Google 登入，填寫的資料會安全地存起來；可以安裝到手機主畫面；換上晨光風格的新畫面。':'Sign in with LINE or Google; your profile is stored safely; add the site to your home screen; a new dawn-light look.','設計預覽。':'Design preview.',
-'可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面。':'Upload photos; fill in fields automatically from a photo, PDF or Word file; English interface.',
+'可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面；信息選讀放上《初信造就》婚姻、擇配、夫婦三篇的連結。':'Upload photos; fill in fields automatically from a photo, PDF or Word file; English interface; links to three messages on marriage under Messages.',
+'《初信造就》':'Messages for Building Up New Believers','倪柝聲':'Watchman Nee','開啟原文':'Open the original','第三十篇 婚姻':'Message 30: Marriage','第三十一篇 擇配':'Message 31: Choosing a Mate','第三十二篇 夫婦':'Message 32: Husband and Wife',
+'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。':'Marriage as seen in the Bible, its origin and meaning, with practical matters such as remaining single, marrying a believer, divorce and remarriage.',
+'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。':'What young saints should consider in choosing a spouse: health, family, age, temperament, character, and a shared consecration to the Lord.',
+'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。':'Husband and wife learning their roles before the Lord: bearing with, appreciating and forgiving one another, without selfishness, with God first in the home.',
+'這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。':'These are links for now: “Open the original” opens the source page in a new tab (Simplified Chinese).',
 // 提示與錯誤
 '發生錯誤，請再試一次':'Something went wrong. Please try again.','發生錯誤':'Something went wrong','載入失敗':'Could not load','連線失敗，請檢查網路後再試一次':'Connection failed. Check your network and try again.',
 'LINE 登入暫時無法使用，請改用 Google 或稍後再試。':'LINE sign-in is unavailable right now. Use Google or try again later.','沒有拿到 LINE 的登入資料，請再試一次。':'LINE did not return your sign-in. Please try again.',

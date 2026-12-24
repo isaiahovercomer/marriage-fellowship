@@ -1,7 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
- ['0.3.0','2026/12/25','可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面。'],
+ ['0.3.0','2026/12/25','可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面；信息選讀放上《初信造就》婚姻、擇配、夫婦三篇的連結。'],
  ['0.2.3','2026/12/24','分享連結時的預覽縮圖換成新版，寫上網址，在 LINE 裏被裁成方形也看得到標題。'],
  ['0.2.2','2026/12/24','網址改成 greatmystery.pages.dev，比較好記。'],
  ['0.2.1','2026/12/24','新增「隱私說明」頁：收集哪些資料、放在哪裏、誰看得到、怎麼刪除，都寫在這裏。'],
@@ -375,12 +375,17 @@ VIEWS.mine=()=>{
 };
 
 // ───────── 信息選讀／見證選集／說明 ─────────
-const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事信息，供適婚聖徒與父老一同追求。',kind:'綱目與信息'},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證。',kind:'見證'}};
+// links：先放連結的篇目，點了另開分頁到原來的網頁（不把全文複製到本站）
+const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事信息，供適婚聖徒與父老一同追求。',kind:'綱目與信息',src:'《初信造就》',by:'倪柝聲',links:[
+ {n:'第三十篇',t:'婚姻',d:'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。',u:'https://ezoe.work/books/2/2026-30.html'},
+ {n:'第三十一篇',t:'擇配',d:'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。',u:'https://ezoe.work/books/2/2026-31.html'},
+ {n:'第三十二篇',t:'夫婦',d:'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。',u:'https://ezoe.work/books/2/2026-32.html'}]},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證。',kind:'見證'}};
 function vDocs(cat){
  const D=DOCS[cat];if(S.doc===cat)return vDoc(cat);
  return `<section><h1>${D.t}</h1><p class="lead">${D.d}</p></section>
  ${isAdmin()?`<section class="card"><h2>${ic('book')}上傳內容</h2><p class="small">上傳功能下一版接上：支援 PDF、Word、TXT、網址，比照信息文字閱讀網頁的規則自動排版。</p></section>`:''}
- <section class="empty"><p><b>內容預備中</b></p><p class="small">上傳後，篇目會依序列在這裏。</p></section>
+ ${D.links?`<section class="card"><h2>${ic('book')}${D.src}</h2><p class="small">${D.by}</p><ul class="rows">${D.links.map(l=>`<li class="lk"><b>${l.n}　${l.t}</b><p class="small">${l.d}</p><div><a class="btn sm ghost" href="${l.u}" target="_blank" rel="noopener">開啟原文</a></div></li>`).join('')}</ul><p class="small">這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。</p></section>`
+ :`<section class="empty"><p><b>內容預備中</b></p><p class="small">上傳後，篇目會依序列在這裏。</p></section>`}
  ${isAdmin()||DEMO?`<ul class="rows"><li><div class="row between"><span><b>版面範例</b>　<span class="small">${D.kind}的排版樣式，內容為示意文字</span></span><button class="btn sm ghost" data-doc="${cat}">開啟</button></div></li></ul>`:''}`;
 }
 function vDoc(cat){
