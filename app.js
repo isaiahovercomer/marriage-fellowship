@@ -1,6 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.3.0','2026/12/25','可以上傳照片；照片、PDF、Word 可以自動辨識帶入欄位；新增英文介面。'],
  ['0.2.3','2026/12/24','分享連結時的預覽縮圖換成新版，寫上網址，在 LINE 裏被裁成方形也看得到標題。'],
  ['0.2.2','2026/12/24','網址改成 greatmystery.pages.dev，比較好記。'],
  ['0.2.1','2026/12/24','新增「隱私說明」頁：收集哪些資料、放在哪裏、誰看得到、怎麼刪除，都寫在這裏。'],
@@ -67,6 +68,14 @@ async function api(action,data){
  finally{busy(false)}
 }
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+// ---- 英文介面：資料仍以中文儲存，只把畫面上的字換成英文（對照表在 i18n.js，選英文時才下載）----
+S.lang=store.get('mf_lang')||(/^en/i.test(navigator.language||'')?'en':'zh');
+function setLang(l){
+ S.lang=l;store.set('mf_lang',l);document.documentElement.lang=l==='en'?'en':'zh-Hant';
+ const b=$('#langBtn');if(b){b.textContent=l==='en'?'中文':'EN';b.setAttribute('aria-label',l==='en'?'切換成中文':'Switch to English')}
+ if(l==='en')(window.I18N?Promise.resolve():loadScript('i18n.js?v='+VERSIONS[0][0])).then(()=>{if(S.lang==='en')I18N.start()}).catch(()=>toast('英文介面載入失敗，請再試一次。'));
+ else if(window.I18N)I18N.stop();
+}
 
 // ───────── 登入 ─────────
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('載入失敗'));document.head.appendChild(s)})}
@@ -454,6 +463,7 @@ async function act(d,t){
   case 'account':accountModal();break;
   case 'signout':$('#modal').hidden=true;signOut();break;
   case 'install':install();break;
+  case 'lang':setLang(S.lang==='en'?'zh':'en');break;
   case 'close':$('#modal').hidden=true;break;
   case 'log':openModal('更新紀錄',VERSIONS.map(v=>`<p><b>v${v[0]}</b>（${v[1]}）<br>${v[2]}</p>`).join(''));break;
   case 'save':await saveEdit();break;
@@ -510,6 +520,7 @@ $('#verBtn').textContent='適婚聖徒交通平台 v'+VERSIONS[0][0]+'（'+VERSI
 // ───────── 啟動 ─────────
 async function boot(){
  const want=location.hash.slice(1);
+ setLang(S.lang);
  if(!DEMO&&!CFG.api){$('#main').innerHTML='<section class="card"><h2>網站準備中</h2><p>再過一會兒就能使用。</p></section>';return}
  if(DEMO){
   await loadScript('server.js?v='+VERSIONS[0][0]);await loadScript('demo.js?v='+VERSIONS[0][0]);demoDb=memDb(demoSeed());$('#demoBar').innerHTML=DEMO_BAR;$('#demoBar').hidden=false;

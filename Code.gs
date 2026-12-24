@@ -1,7 +1,7 @@
 /* 適婚聖徒交通平台後端 Code.gs（自動組合：core.js＋server.js＋gas/gas.js，請改原始檔後重新組合） */
 /* 適婚聖徒交通平台：欄位定義、配對規則、資料處理邏輯。
    同一份程式給網站與 Google Apps Script 後端共用。 */
-var CORE_VERSION='0.2.0';
+var CORE_VERSION='0.3.0';
 
 // ───────── 欄位定義 ─────────
 // ty: text/tel/num/date/sel/one(單選)/many(複選)/area/photos/check　req: 必填
@@ -194,6 +194,8 @@ var LABELS=[[/^(適婚聖徒)?姓名/,'name'],[/^籍貫/,'origin'],[/^出生/,'b
 var CN={'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
 function parseText(txt){
  var o={},L={mustList:[],plusList:[],noList:[]},cur=null;
+ // PDF 常把「大、生、月」存成長得一樣的部首字元，先換回一般的字，才認得出標題
+ txt=String(txt).replace(/[\u2E80-\u2FDF\uF900-\uFAFF]/g,function(c){return c.normalize?c.normalize('NFKC'):c});
  String(txt).split(/\r?\n/).forEach(function(raw){
   var line=raw.trim();if(!line)return;
   if(/^請附上照片|^（個人及團體）|^\(個人及團體\)/.test(line)){cur=null;return}
