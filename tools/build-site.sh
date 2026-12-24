@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 rm -rf dist && mkdir -p dist/site/img
 cp index.html privacy.html style.css core.js config.js app.js admin.js i18n.js manifest.json sw.js _headers dist/site/
 cp img/*.png dist/site/img/
+mkdir -p dist/site/docs && cp docs/*.json dist/site/docs/
 (cd dist/site && python3 -c "
 import zipfile,os
 z=zipfile.ZipFile('../greatmystery-site.zip','w',zipfile.ZIP_DEFLATED)

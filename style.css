@@ -194,3 +194,10 @@ html[lang=en] .hero h1{font-size:21px;letter-spacing:0}
 
 /* 信息選讀：先放連結的篇目 */
 .rows li.lk{display:grid;gap:6px;justify-items:start}.rows li.lk b{font:700 17px/1.4 var(--disp)}
+
+/* 放在本站的信息（有大點、中點，底下接敘述段落） */
+.reader .lb{font-weight:700;color:#111;margin:1.1em 0 .2em}
+.reader.msg .ol{grid-template-columns:1.7em 1fr;font-weight:700}
+.reader.msg .ol.l1{margin:1.5em 0 .3em;font-size:1.08em}.reader.msg .ol.l2{margin:1.1em 0 .2em}.reader.msg .ol.l3{margin:.6em 0 0 1.7em}
+.reader.msg .sc{margin:.5em 0 0;text-indent:0}.reader.msg .ds{margin:.3em 0 0}
+.reader p,.reader .ol span{overflow-wrap:anywhere}

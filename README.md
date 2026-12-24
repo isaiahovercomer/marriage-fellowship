@@ -3,7 +3,7 @@
 在主裏成家：適婚聖徒用 LINE 或 Google 登入後填寫資料、交託服事的父老；父老瀏覽隱藏姓名的資料庫；系統只告訴聖徒該找哪一位父老交通。
 
 - 網站：https://greatmystery.pages.dev/ （Cloudflare Pages 專案 `greatmystery`，直接上傳；舊網址 isaiahovercomer.github.io/marriage-fellowship 會自動轉過來）
-- 目前版本：v0.3.0（2026/12/25）；後端 v0.3.0
+- 目前版本：v0.3.1（2026/12/25）；後端 v0.3.0
 - 隱私說明：https://greatmystery.pages.dev/privacy
 
 ## 架構
@@ -29,6 +29,7 @@
 - `i18n.js`：英文介面的對照表（中文字串 → 英文，選英文時才下載）。資料仍以中文儲存；管理後台只有中文。改了畫面文字後執行 `node tests/i18n-check.js -v` 看有沒有漏掉。
 - 照片：前端把照片縮到長邊 1000 像素以內的 JPEG（約 300 KB 以下）再上傳；後端以文字分段存在另一份私人試算表「適婚聖徒資料庫－照片」（第一次上傳時自動建立，編號記在「設定」的 `photoSheetId`），不需要雲端硬碟權限。只有本人、信託父老、站長看得到；本人選「開放給所有父老」時名單上的父老才看得到。
 - 照片／PDF／Word 帶入：都在使用者的裝置上處理，檔案不上傳。Word 用 mammoth、PDF 用 pdf.js、圖片與掃描檔用 Tesseract.js（繁體中文），從 jsDelivr 下載，版本寫在 `app.js` 的 `LIB`。
+- 信息選讀：`docs/<id>.json` 是放在本站閱讀的篇目，用 `python3 tools/docx2doc.py <id> <檔案.docx>` 從 Word 檔轉出來（只重新排版，不改文字），再把篇目加進 `app.js` 的 `DOCS.vision.files`；只放連結的篇目寫在 `DOCS.vision.links`。這一頁不用登入就看得到，repo 也是公開的。
 - `privacy.html`：個人資料與隱私說明（Google 登入設定的隱私權政策連結指向這一頁）。
 - `tools/gen-images.py`：產生圖示與連結預覽縮圖（`img/`）。縮圖改版時，`index.html` 裏 og:image 後面的 `?v=` 要跟著改，LINE 才會抓新的。
 - `CHANGELOG.md`：工作日誌（修正、管理後台的更新、部署紀錄）。
