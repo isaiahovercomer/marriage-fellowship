@@ -109,6 +109,8 @@ const D={
 '青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。':'What young saints should consider in choosing a spouse: health, family, age, temperament, character, and a shared consecration to the Lord.',
 '夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。':'Husband and wife learning their roles before the Lord: bearing with, appreciating and forgiving one another, without selfishness, with God first in the home.',
 '這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。':'These are links for now: “Open the original” opens the source page in a new tab (Simplified Chinese).',
+'這幾篇已轉成繁體，放在本站：點「開啟閱讀」就在這裏閱讀；點「開啟原文」會另開分頁，到原來的網頁（簡體字）。':'These three messages are now here in Traditional Chinese: tap “Read” to read them on this site. “Open the original” opens the source page (Simplified Chinese) in a new tab.',
+'信息選讀的《初信造就》第三十篇〈婚姻〉、第三十一篇〈擇配〉、第三十二篇〈夫婦〉轉成繁體，放在本站，可以直接開啟閱讀。':'Messages 30 (Marriage), 31 (Choosing a Mate) and 32 (Husband and Wife) from Messages for Building Up New Believers are now on this site in Traditional Chinese and can be read here.',
 // 提示與錯誤
 '發生錯誤，請再試一次':'Something went wrong. Please try again.','發生錯誤':'Something went wrong','載入失敗':'Could not load','連線失敗，請檢查網路後再試一次':'Connection failed. Check your network and try again.','連線逾時，請檢查網路後再試一次':'The connection timed out. Check your network and try again.','改善載入速度、操作便利性與資料保護。':'Improved loading speed, usability, and data protection.',
 'LINE 登入暫時無法使用，請改用 Google 或稍後再試。':'LINE sign-in is unavailable right now. Use Google or try again later.','沒有拿到 LINE 的登入資料，請再試一次。':'LINE did not return your sign-in. Please try again.',

@@ -396,7 +396,7 @@ VIEWS.mine=()=>{
 };
 
 // ───────── 信息選讀／見證選集／說明 ─────────
-// links：先放連結的篇目，點了另開分頁到原來的網頁（不把全文複製到本站）
+// links：原本只放連結的篇目；已搬進本站的加上 id（資料檔 docs/<id>.json，用 tools/ezoe2doc.py 從原網頁轉成繁體），就可以在站內開啟閱讀
 const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事信息，供適婚聖徒與父老一同追求。',kind:'綱目與信息',
  // files：放在本站、可以直接閱讀的篇目（資料檔在 docs/，用 tools/docx2doc.py 從 Word 檔轉出來）
  files:{t:'青年聖徒在婚姻與擇配上應有的認識',items:[
@@ -404,9 +404,9 @@ const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事�
   {id:'yp-2',n:'（二）',d:'貳、擇偶上該有的認識'},
   {id:'yp-3',n:'（三）',d:'參、擇配上之題醒；肆、具體實行的路；伍、交往中應有的認識'}]},
  src:'《初信造就》',by:'倪柝聲',links:[
- {n:'第三十篇',t:'婚姻',d:'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。',u:'https://ezoe.work/books/2/2026-30.html'},
- {n:'第三十一篇',t:'擇配',d:'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。',u:'https://ezoe.work/books/2/2026-31.html'},
- {n:'第三十二篇',t:'夫婦',d:'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。',u:'https://ezoe.work/books/2/2026-32.html'}]},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證。',kind:'見證',
+ {id:'cx-30',n:'第三十篇',t:'婚姻',d:'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。',u:'https://ezoe.work/books/2/2026-30.html'},
+ {id:'cx-31',n:'第三十一篇',t:'擇配',d:'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。',u:'https://ezoe.work/books/2/2026-31.html'},
+ {id:'cx-32',n:'第三十二篇',t:'夫婦',d:'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。',u:'https://ezoe.work/books/2/2026-32.html'}]},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證。',kind:'見證',
  // 文字見證只放篇名與連結（另開分頁到原網頁），影音見證嵌入原頻道的播放器；內文與逐字稿不複製到本站
  src:'水深之處',srcUrl:'https://www.luke54.org/',art:'https://www.luke54.org/articles/',
  groups:[
@@ -437,7 +437,7 @@ function vDocs(cat){
  return `<section><h1>${D.t}</h1><p class="lead">${D.d}</p></section>
  ${isAdmin()?`<section class="card"><h2>${ic('book')}上傳內容</h2><p class="small">上傳功能下一版接上：支援 PDF、Word、TXT、網址，比照信息文字閱讀網頁的規則自動排版。</p></section>`:''}
  ${D.files?`<section class="card"><h2>${ic('book')}${D.files.t}</h2><ul class="rows">${D.files.items.map(f=>`<li class="lk"><b>${f.n}</b><p class="small">${f.d}</p><div><button class="btn sm" data-doc="${f.id}">開啟閱讀</button></div></li>`).join('')}</ul></section>`:''}
- ${D.links?`<section class="card"><h2>${ic('book')}${D.src}</h2><p class="small">${D.by}</p><ul class="rows">${D.links.map(l=>`<li class="lk"><b>${l.n}　${l.t}</b><p class="small">${l.d}</p><div><a class="btn sm ghost" href="${l.u}" target="_blank" rel="noopener">開啟原文</a></div></li>`).join('')}</ul><p class="small">這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。</p></section>`
+ ${D.links?`<section class="card"><h2>${ic('book')}${D.src}</h2><p class="small">${D.by}</p><ul class="rows">${D.links.map(l=>`<li class="lk"><b>${l.n}　${l.t}</b><p class="small">${l.d}</p><div>${l.id?`<button class="btn sm" data-doc="${l.id}">開啟閱讀</button> `:''}<a class="btn sm ghost" href="${l.u}" target="_blank" rel="noopener">開啟原文</a></div></li>`).join('')}</ul><p class="small">${D.links.every(l=>l.id)?'這幾篇已轉成繁體，放在本站：點「開啟閱讀」就在這裏閱讀；點「開啟原文」會另開分頁，到原來的網頁（簡體字）。':'這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。'}</p></section>`
  :`<section class="empty"><p><b>內容預備中</b></p><p class="small">上傳後，篇目會依序列在這裏。</p></section>`}
  ${isAdmin()||DEMO?`<ul class="rows"><li><div class="row between"><span><b>版面範例</b>　<span class="small">${D.kind}的排版樣式，內容為示意文字</span></span><button class="btn sm ghost" data-doc="${cat}">開啟</button></div></li></ul>`:''}`;
 }
