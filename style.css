@@ -9,6 +9,7 @@
  color-scheme:light}
 /* 版面：晨光從上方照下來。頁面頂端是晨曦的天色，內容是暖白的紙卡；標題用手寫感楷體，動作鈕用橄欖綠。手機單欄，最寬 720px。 */
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--body);position:relative;min-height:100vh}
 body::before{content:"";position:absolute;inset:0 0 auto 0;height:360px;z-index:-1;background:linear-gradient(180deg,#DCEBEA 0%,#F4E6D8 42%,#FFF2E0 72%,rgba(255,250,243,0) 100%)}
