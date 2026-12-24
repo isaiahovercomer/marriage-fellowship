@@ -1,0 +1,167 @@
+/* 適婚聖徒交通平台：資料處理邏輯（Apps Script 後端與示範模式共用；正式網站的使用者不會載入這個檔案） */
+// ───────── 資料處理（後端邏輯）─────────
+// db：資料存取介面（試算表或示範用的記憶體資料）；env：驗證登入、時間、雜湊等環境功能
+var DEFAULT_SETTINGS={weights:W_DEFAULT,minPool:5,minScore:60,cap:3,recOpen:false,adminEmails:'',googleClientId:'',lineChannelId:'',verseText:'',verseRef:''};
+var SESSION_DAYS=60;
+var SYS_ADMIN=['src','ts','elderRaw','flag','acct','updated','consentAt','skip'];   // 只有站長看得到的系統欄位
+var ROLE_ZH={admin:'站長',elder:'父老',saint:'聖徒'};
+function coreErr(code,msg){var e=new Error(msg);e.code=code;return e}
+function getSettings(db){var s=db.settings()||{},o={},k;for(k in DEFAULT_SETTINGS)o[k]=(k in s&&s[k]!==''&&s[k]!=null)?s[k]:DEFAULT_SETTINGS[k];if(typeof o.weights==='string'){try{o.weights=JSON.parse(o.weights)}catch(e){o.weights=W_DEFAULT}}o.minPool=num(o.minPool,5);o.minScore=num(o.minScore,60);o.cap=Math.max(1,num(o.cap,3));o.recOpen=o.recOpen===true||o.recOpen==='是'||o.recOpen==='true';return o}
+function cleanSaint(data,o){   // 只收欄位表裏有的欄位，並整理型別
+ o=o||{};
+ FIELDS.forEach(function(f){
+  if(!data||!(f.k in data)||f.ty==='photos')return;var v=data[f.k];
+  if(f.ty==='many')v=Array.isArray(v)?v.filter(function(x){return typeof x==='string'}).slice(0,30):[];
+  else if(f.ty==='check')v=v===true;
+  else if(f.ty==='num')v=(v===''||v==null)?'':(isNaN(parseFloat(v))?String(v).slice(0,20):parseFloat(v));
+  else v=String(v==null?'':v).slice(0,f.ty==='area'?4000:300);
+  o[f.k]=v;
+ });
+ return o;
+}
+function changedLabels(a,b){var out=[];FIELDS.forEach(function(f){if(f.ty==='photos')return;if(JSON.stringify(a[f.k]==null?'':a[f.k])!==JSON.stringify(b[f.k]==null?'':b[f.k]))out.push(f.l.replace(/（.*?）/g,'').slice(0,12))});return out}
+function pubUser(a){return {id:a.id,name:a.name,picture:a.picture||'',role:a.role,email:a.email||'',hasGoogle:!!a.googleSub,hasLine:!!a.lineSub,saintId:a.saintId||'',elder:a.elder||''}}
+function ownView(s){var o={},k;for(k in s)if(SYS_ADMIN.indexOf(k)<0||k==='updated'||k==='skip')o[k]=s[k];return o}
+// 其他父老看到的內容：去掉姓名、電話、LINE、健康資料、填表人，出生只留年次
+function elderView(s){
+ var o={id:s.id,status:s.status,verified:s.verified,note:s.note||''};
+ FIELDS.forEach(function(f){if(f.vis==='t'||f.ty==='check'||f.ty==='photos'||f.k==='photoShare')return;var v=s[f.k];if(f.vis==='age')v=String(v||'').slice(0,4);if(v!==undefined)o[f.k]=v});
+ return o;
+}
+function isAdminEmail(st,email){if(!email)return false;var e=String(email).toLowerCase();return String(st.adminEmails||'').toLowerCase().split(/[\s,;，、]+/).filter(Boolean).indexOf(e)>=0}
+function auth_(db,env,session){
+ if(!session)throw coreErr('SESSION_EXPIRED','請重新登入');
+ var h=env.sha256(String(session)),ss=db.sessions(),s=null,i;for(i=0;i<ss.length;i++)if(ss[i].hash===h){s=ss[i];break}
+ if(!s||!(s.exp>env.now()))throw coreErr('SESSION_EXPIRED','登入已過期，請重新登入');
+ var as=db.accounts(),a=null;for(i=0;i<as.length;i++)if(as[i].id===s.acct){a=as[i];break}
+ if(!a)throw coreErr('SESSION_EXPIRED','找不到帳號，請重新登入');
+ return a;
+}
+function login_(db,env,q,st){
+ var g=q.provider==='google',idn=g?env.verifyGoogle(q.token,st.googleClientId):env.verifyLine(q.token,st.lineChannelId);
+ if(!idn||!idn.sub)throw coreErr('LOGIN_FAILED','登入驗證沒有通過，請再試一次');
+ var key=g?'googleSub':'lineSub',as=db.accounts(),a=null,cur=null,now=env.now(),i;
+ for(i=0;i<as.length;i++)if(as[i][key]&&as[i][key]===idn.sub){a=as[i];break}
+ if(q.session){try{cur=auth_(db,env,q.session)}catch(e){cur=null}}
+ if(cur&&(!a||a.id!==cur.id)){   // 已登入時再登入另一種帳號＝綁定在同一個人身上
+  if(a){if(a.saintId||a.elder||a.role!=='saint')throw coreErr('ALREADY_BOUND','這個帳號已經在別的身分上使用，請先聯絡服事的弟兄處理');db.deleteAccount(a.id)}
+  cur[key]=idn.sub;if(g&&idn.email&&!cur.email)cur.email=idn.email;a=cur;
+  db.addLog({time:env.stamp(),acct:a.id,name:a.name,action:'綁定帳號',target:a.id,detail:g?'綁定 Google':'綁定 LINE'});
+ }
+ if(!a){a={id:db.nextId('A'),role:'saint',name:idn.name||'',email:'',googleSub:'',lineSub:'',picture:'',first:env.stamp(),last:'',count:0,saintId:'',elder:'',note:''};a[key]=idn.sub}
+ if(g&&idn.email)a.email=idn.email;
+ if(g&&isAdminEmail(st,idn.email))a.role='admin';
+ if(!a.name&&idn.name)a.name=idn.name;if(idn.picture)a.picture=idn.picture;
+ a.last=env.stamp();a.count=(parseInt(a.count,10)||0)+1;db.saveAccount(a);
+ var token=env.uuid()+env.uuid();
+ db.sessions().forEach(function(s){if(!(s.exp>now))db.deleteSession(s.hash)});
+ db.addSession({hash:env.sha256(token),acct:a.id,exp:now+SESSION_DAYS*864e5,made:env.stamp()});
+ db.addLog({time:env.stamp(),acct:a.id,name:a.name,action:'登入',target:'',detail:g?'Google':'LINE'});
+ return {ok:true,session:token,user:pubUser(a)};
+}
+function recsFor(db,st,me){
+ var all=db.saints(),s=null,i;for(i=0;i<all.length;i++)if(all[i].id===me.saintId){s=all[i];break}
+ if(!s)return {state:'none'};
+ if(!st.recOpen)return {state:'closed'};
+ if(reqStat(s).miss.length)return {state:'incomplete'};
+ if(!s.verified)return {state:'unverified'};
+ if(s.status!=='open')return {state:'paused'};
+ var opp=all.filter(function(p){return p.status==='open'&&p.verified&&p.gender!==s.gender}).length;
+ if(opp<st.minPool)return {state:'small',opp:opp,need:st.minPool};
+ var elders=db.elders(),list=(pairAll(all,st.weights,st.minScore,st.cap)[s.id]||[]).map(function(m){var c=contactOf(m.b,elders);c.code=m.b.id;c.score=m.score;c.same=!!s.eName&&m.b.eName===s.eName;return c});
+ return {state:'ok',list:list,cap:st.cap};
+}
+function handle(db,env,req){
+ try{return route_(db,env,req||{})}catch(e){return {ok:false,error:e.code||'ERROR',message:e.code?e.message:'系統發生錯誤：'+e.message}}
+}
+function route_(db,env,q){
+ var act=q.action,st=getSettings(db);
+ if(act==='publicInfo')return {ok:true,version:CORE_VERSION,verseText:st.verseText,verseRef:st.verseRef};
+ if(act==='login')return login_(db,env,q,st);
+ var me=auth_(db,env,q.session),A=me.role==='admin',E=A||me.role==='elder';
+ var need=function(c){if(!c)throw coreErr('FORBIDDEN','這個帳號沒有這項權限')};
+ var log=function(action,target,detail){db.addLog({time:env.stamp(),acct:me.id,name:me.name,action:action,target:target||'',detail:detail||''})};
+ var findSaint=function(id){var all=db.saints(),i;for(i=0;i<all.length;i++)if(all[i].id===id)return all[i];return null};
+ var mineOf=function(s){return !!me.elder&&(s.eName===me.elder||s.e2Name===me.elder)};
+ var pubSet={recOpen:st.recOpen,verseText:st.verseText,verseRef:st.verseRef,cap:st.cap,minPool:st.minPool};
+ switch(act){
+ case 'me':return {ok:true,user:pubUser(me)};
+ case 'logout':db.deleteSession(env.sha256(String(q.session)));return {ok:true};
+ case 'myProfile':{var s=me.saintId?findSaint(me.saintId):null;return {ok:true,saint:s?ownView(s):null,settings:pubSet,user:pubUser(me)}}
+ case 'saveMyProfile':{
+  var cur=me.saintId?findSaint(me.saintId):null,isNew=!cur,before=cur?JSON.parse(JSON.stringify(cur)):{};
+  if(isNew)cur={id:db.nextId('S'),status:'open',verified:false,src:'本人填寫',ts:env.stamp(),acct:me.id,elderRaw:'',note:'',flag:'',skip:[]};
+  cleanSaint(q.data,cur);
+  if(q.data&&['open','talk','pause'].indexOf(q.data.status)>=0)cur.status=q.data.status;
+  if(!isNew&&before.verified&&(before.eName||'')!==(cur.eName||'')){cur.verified=false}   // 換了父老要重新確認
+  if(cur.consent===true&&!cur.consentAt)cur.consentAt=env.stamp();
+  cur.updated=env.stamp();db.saveSaint(cur);
+  if(isNew){me.saintId=cur.id;db.saveAccount(me)}
+  var ch=changedLabels(before,cur);if(before.status!==cur.status&&!isNew)ch.push('狀態');
+  log(isNew?'新增自己的資料':'修改自己的資料',cur.id,ch.slice(0,12).join('、')+(ch.length>12?'…等 '+ch.length+' 欄':''));
+  return {ok:true,saint:ownView(cur)}}
+ case 'deleteMyProfile':{if(me.saintId&&findSaint(me.saintId)){db.deleteSaint(me.saintId);log('刪除自己的資料',me.saintId)}me.saintId='';db.saveAccount(me);return {ok:true}}
+ case 'myRecs':return Object.assign({ok:true},recsFor(db,st,me));
+ case 'skipRec':{var m=me.saintId?findSaint(me.saintId):null;if(!m)throw coreErr('NOT_FOUND','找不到您的資料');m.skip=(m.skip||[]).concat([String(q.id)]);db.saveSaint(m);log('標記先不考慮',m.id,String(q.id));return Object.assign({ok:true},recsFor(db,st,me))}
+ case 'elderData':{need(E);
+  var elders=db.elders(),list=db.saints().filter(function(s){return mineOf(s)||(s.verified&&s.status!=='pause')}).map(function(s){var mine=mineOf(s),o=mine?ownView(s):elderView(s),c=contactOf(s,elders),k;for(k in c)o[k]=c[k];o._mine=mine;if(mine)o.note=s.note||'';return o});
+  return {ok:true,saints:list,elder:me.elder||'',settings:{weights:st.weights,minScore:st.minScore,cap:st.cap},user:pubUser(me)}}
+ case 'elderVerify':{need(E);var v=findSaint(String(q.id));if(!v||!(mineOf(v)||A))throw coreErr('FORBIDDEN','只能確認自己服事的聖徒');v.verified=true;v.updated=env.stamp();db.saveSaint(v);log('確認服事的聖徒',v.id);return {ok:true}}
+ case 'elderNote':{need(E);var n=findSaint(String(q.id));if(!n||!(mineOf(n)||A))throw coreErr('FORBIDDEN','只能填寫自己服事的聖徒');n.note=String(q.note||'').slice(0,2000);n.updated=env.stamp();db.saveSaint(n);log('修改服事者備註',n.id);return {ok:true}}
+ // ── 以下只有站長 ──
+ case 'adminAll':need(A);return {ok:true,saints:db.saints(),elders:db.elders(),accounts:db.accounts(),logs:db.logs(400),settings:st,sheetUrl:env.sheetUrl||'',user:pubUser(me)};
+ case 'adminSaveSaint':{need(A);
+  var d=q.saint||{},old=d.id?findSaint(d.id):null,was=old?JSON.parse(JSON.stringify(old)):{},rec=old||{id:db.nextId('S'),status:'open',verified:true,src:'站長代填',ts:env.stamp(),acct:'',elderRaw:'',note:'',flag:'',skip:[]};
+  cleanSaint(d,rec);
+  if(['open','talk','pause'].indexOf(d.status)>=0)rec.status=d.status;
+  if(typeof d.verified==='boolean')rec.verified=d.verified;
+  ['note','flag','src'].forEach(function(k){if(k in d)rec[k]=String(d[k]==null?'':d[k]).slice(0,3000)});
+  rec.updated=env.stamp();db.saveSaint(rec);
+  var cl=changedLabels(was,rec);['status','verified','note','flag'].forEach(function(k){if(old&&JSON.stringify(was[k])!==JSON.stringify(rec[k]))cl.push({status:'狀態',verified:'父老確認',note:'服事者備註',flag:'需確認事項'}[k])});
+  log(old?'修改聖徒資料':'新增聖徒資料',rec.id,cl.slice(0,12).join('、')+(cl.length>12?'…等 '+cl.length+' 欄':''));
+  return {ok:true,saint:rec}}
+ case 'adminDeleteSaint':{need(A);var del=findSaint(String(q.id));if(!del)throw coreErr('NOT_FOUND','找不到這筆資料');db.deleteSaint(del.id);
+  db.accounts().forEach(function(a){if(a.saintId===del.id){a.saintId='';db.saveAccount(a)}});log('刪除聖徒資料',del.id,(del.gender||'')+' '+String(del.birth||'').slice(0,4)+' 年次');return {ok:true}}
+ case 'adminSaveElder':{need(A);var e=q.elder||{},nm=String(e.name||'').trim();if(!nm)throw coreErr('INVALID','父老姓名要填');
+  var el={name:nm,title:String(e.title||''),phone:String(e.phone||''),line:String(e.line||''),hall:String(e.hall||''),note:String(e.note||'')};
+  var oldName=String(q.oldName||'');if(!oldName&&db.elders().some(function(x){return x.name===nm}))throw coreErr('INVALID','名單裏已經有這位父老');
+  db.saveElder(el,oldName);
+  if(oldName&&oldName!==nm){db.saints().forEach(function(s){var c=false;if(s.eName===oldName){s.eName=nm;c=true}if(s.e2Name===oldName){s.e2Name=nm;c=true}if(c)db.saveSaint(s)});db.accounts().forEach(function(a){if(a.elder===oldName){a.elder=nm;db.saveAccount(a)}})}
+  log(oldName?'修改父老資料':'新增父老',nm,oldName&&oldName!==nm?'原名 '+oldName:'');return {ok:true,elders:db.elders()}}
+ case 'adminDeleteElder':{need(A);db.deleteElder(String(q.name));db.accounts().forEach(function(a){if(a.elder===String(q.name)){a.elder='';if(a.role==='elder')a.role='saint';db.saveAccount(a)}});log('移除父老',String(q.name));return {ok:true,elders:db.elders(),accounts:db.accounts()}}
+ case 'adminSaveAccount':{need(A);var as=db.accounts(),ac=null,i;for(i=0;i<as.length;i++)if(as[i].id===String(q.id)){ac=as[i];break}
+  if(!ac)throw coreErr('NOT_FOUND','找不到這個帳號');
+  if(ac.id===me.id&&q.role&&q.role!=='admin')throw coreErr('INVALID','不能把自己的站長身分拿掉');
+  var chg=[];
+  if(['admin','elder','saint'].indexOf(q.role)>=0&&q.role!==ac.role){chg.push('角色改為'+ROLE_ZH[q.role]);ac.role=q.role}
+  if('saintId' in q&&String(q.saintId||'')!==(ac.saintId||'')){ac.saintId=String(q.saintId||'');chg.push('對應聖徒 '+(ac.saintId||'（無）'));if(ac.saintId){var ls=findSaint(ac.saintId);if(ls){ls.acct=ac.id;db.saveSaint(ls)}}}
+  if('elder' in q&&String(q.elder||'')!==(ac.elder||'')){ac.elder=String(q.elder||'');chg.push('對應父老 '+(ac.elder||'（無）'))}
+  if('note' in q)ac.note=String(q.note||'').slice(0,500);
+  db.saveAccount(ac);log('修改帳號',ac.id+' '+ac.name,chg.join('、'));return {ok:true,accounts:db.accounts()}}
+ case 'adminDeleteAccount':{need(A);if(String(q.id)===me.id)throw coreErr('INVALID','不能刪除自己的帳號');db.deleteAccount(String(q.id));db.sessions().forEach(function(s){if(s.acct===String(q.id))db.deleteSession(s.hash)});log('刪除帳號',String(q.id));return {ok:true,accounts:db.accounts()}}
+ case 'adminSaveSettings':{need(A);var p=q.settings||{},o={},keys=['minPool','minScore','cap','verseText','verseRef','adminEmails','googleClientId','lineChannelId'];
+  keys.forEach(function(k){if(k in p)o[k]=String(p[k])});
+  if('recOpen' in p)o.recOpen=p.recOpen?'是':'否';
+  if(p.weights){var w={},k;for(k in W_DEFAULT)w[k]=Math.max(0,Math.min(30,num(p.weights[k],W_DEFAULT[k])));o.weights=JSON.stringify(w)}
+  if('adminEmails' in o&&!isAdminEmail({adminEmails:o.adminEmails},me.email))throw coreErr('INVALID','站長名單裏要保留您自己的 Email');
+  db.saveSettings(o);log('修改設定','',Object.keys(o).map(function(k){return {minPool:'推薦門檻',minScore:'最低契合度',cap:'每人推薦上限',verseText:'首頁經節',verseRef:'經節出處',adminEmails:'站長名單',googleClientId:'Google 登入設定',lineChannelId:'LINE 登入設定',recOpen:'推薦開關',weights:'計分比重'}[k]}).join('、'));
+  return {ok:true,settings:getSettings(db)}}
+ }
+ throw coreErr('UNKNOWN','不認得的動作');
+}
+
+// ───────── 記憶體資料介面（示範模式與測試用；正式資料在試算表）─────────
+function memDb(T){
+ var by=function(arr,k,v){for(var i=0;i<arr.length;i++)if(arr[i][k]===v)return i;return -1};
+ var put=function(arr,k,o){var i=by(arr,k,o[k]);if(i>=0)arr[i]=o;else arr.push(o)};
+ return {
+  saints:function(){return T.saints},saveSaint:function(o){put(T.saints,'id',o)},deleteSaint:function(id){T.saints=T.saints.filter(function(x){return x.id!==id})},
+  elders:function(){return T.elders},saveElder:function(o,old){var i=by(T.elders,'name',old||o.name);if(i>=0)T.elders[i]=o;else T.elders.push(o)},deleteElder:function(n){T.elders=T.elders.filter(function(x){return x.name!==n})},
+  accounts:function(){return T.accounts},saveAccount:function(o){put(T.accounts,'id',o)},deleteAccount:function(id){T.accounts=T.accounts.filter(function(x){return x.id!==id})},
+  sessions:function(){return T.sessions},addSession:function(o){T.sessions.push(o)},deleteSession:function(h){T.sessions=T.sessions.filter(function(x){return x.hash!==h})},
+  addLog:function(o){T.logs.unshift(o)},logs:function(n){return T.logs.slice(0,n)},
+  settings:function(){return T.settings},saveSettings:function(p){for(var k in p)T.settings[k]=p[k]},
+  nextId:function(p){var arr=p==='S'?T.saints:T.accounts,m=0;arr.forEach(function(x){var n=parseInt(String(x.id).replace(/\D/g,''),10);if(n>m)m=n});return p+('00'+(m+1)).slice(-3)}
+ };
+}
+if(typeof module!=='undefined')module.exports={handle:handle,getSettings:getSettings,elderView:elderView,ownView:ownView,memDb:memDb};

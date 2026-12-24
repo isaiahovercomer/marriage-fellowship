@@ -1,2 +1,48 @@
-# marriage-fellowship
-適婚聖徒交通平台：在主裏成家（PWA）
+# 適婚聖徒交通平台（marriage-fellowship）
+
+在主裏成家：適婚聖徒用 LINE 或 Google 登入後填寫資料、交託服事的父老；父老瀏覽隱藏姓名的資料庫；系統只告訴聖徒該找哪一位父老交通。
+
+- 網站：https://isaiahovercomer.github.io/marriage-fellowship/
+- 目前版本：v0.2.0（2026/12/24）
+
+## 架構
+
+| 部分 | 位置 |
+|---|---|
+| 前端 | 這個 repo（GitHub Pages，main 分支）。純靜態檔，沒有任何真實資料。 |
+| 後端 | Google Apps Script 網頁應用程式（`Code.gs`），綁定在私人試算表「適婚聖徒資料庫」上。 |
+| 資料 | 試算表分頁：適婚聖徒、服事父老、帳號、登入（隱藏）、紀錄、設定。 |
+| 登入 | LINE（LIFF）與 Google（Google Identity Services）。後端向 LINE／Google 驗證身分後才給資料。 |
+
+## 檔案
+
+- `index.html`、`style.css`：頁面外框與「晨光裏的家」樣式。
+- `config.js`：後端網址、LIFF ID、Google 用戶端 ID。三個都是公開代號，不是密碼。
+- `core.js`：欄位定義（9 步 66 欄）、配對規則、文字匯入。前端與後端共用。
+- `app.js`：聖徒與父老的畫面。
+- `admin.js`：管理後台的畫面，後端確認是站長後才載入。
+- `server.js`：資料處理邏輯（權限、隱私過濾、推薦、管理動作）。後端使用；示範模式也用同一份。
+- `gas/gas.js`：Apps Script 專用（試算表存取、登入驗證、`doPost`、`setup`）。
+- `Code.gs`：由 `tools/build-gs.sh` 把 `core.js`＋`server.js`＋`gas/gas.js` 組合而成，貼到 Apps Script 用。
+- `demo.js`：示範模式的虛構資料（`config.js` 的 `api` 留空、且不在正式網址時才會用到）。
+- `tests/server.test.js`：`node tests/server.test.js` 檢查權限與隱私規則。
+
+## 誰看得到什麼（後端強制）
+
+- 聖徒：只有自己的資料；推薦只回傳對方父老的姓名、電話、LINE 與對方編號。
+- 父老：看得到已確認、未暫停的聖徒條件；姓名、電話、LINE、健康資料、填表人不給，出生只給年次。自己服事的聖徒看得到全部。
+- 站長：全部資料與管理功能。站長＝試算表「設定」分頁 `adminEmails` 裏的 Google 帳號（可再加綁 LINE）。
+
+## 改版流程
+
+1. 版本號四處一起改：`app.js` 的 `VERSIONS`、`core.js` 的 `CORE_VERSION`、`sw.js` 的 `CACHE`、`index.html` 的 `?v=`。
+2. 管理後台的更新不寫進 `VERSIONS`（那是給所有人看的更新紀錄）。
+3. 前端：commit、push 到 main，GitHub Pages 自動上線。
+4. 後端有改（`core.js`、`server.js`、`gas/gas.js`）：執行 `sh tools/build-gs.sh`，把 `Code.gs` 貼到 Apps Script 專案，儲存；欄位有增加就執行 `setup`；「部署 → 管理部署作業 → 編輯 → 建立新版本」（網址不變）。
+5. 真實資料只放在私人試算表，不要放進這個 repo，也不要放進測試檔。
+
+## 還沒做的
+
+- 照片上傳、照片／PDF／Word 自動辨識
+- 信息選讀與見證選集的內容上傳（比照信息文字閱讀網頁）
+- 英文介面

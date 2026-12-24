@@ -1,0 +1,16 @@
+{
+  "name": "適婚聖徒交通平台",
+  "short_name": "適婚聖徒交通",
+  "description": "在主裏成家：填寫資料、交託父老，在禱告與交通裏尋求主的帶領。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "zh-Hant",
+  "background_color": "#FFFAF3",
+  "theme_color": "#F4E6D8",
+  "icons": [
+    {"src": "img/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "img/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
