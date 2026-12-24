@@ -3,7 +3,7 @@
 在主裏成家：適婚聖徒用 LINE 或 Google 登入後填寫資料、交託服事的父老；父老瀏覽隱藏姓名的資料庫；系統只告訴聖徒該找哪一位父老交通。
 
 - 網站：https://greatmystery.pages.dev/ （Cloudflare Pages 專案 `greatmystery`，直接上傳；舊網址 isaiahovercomer.github.io/marriage-fellowship 會自動轉過來）
-- 目前版本：v0.2.2（2026/12/24）；後端 v0.2.0
+- 目前版本：v0.2.3（2026/12/24）；後端 v0.2.0
 - 隱私說明：https://greatmystery.pages.dev/privacy
 
 ## 架構
@@ -27,6 +27,7 @@
 - `Code.gs`：由 `tools/build-gs.sh` 把 `core.js`＋`server.js`＋`gas/gas.js` 組合而成，貼到 Apps Script 用。
 - `demo.js`：示範模式的虛構資料（`config.js` 的 `api` 留空、且不在正式網址時才會用到）。
 - `privacy.html`：個人資料與隱私說明（Google 登入設定的隱私權政策連結指向這一頁）。
+- `tools/gen-images.py`：產生圖示與連結預覽縮圖（`img/`）。縮圖改版時，`index.html` 裏 og:image 後面的 `?v=` 要跟著改，LINE 才會抓新的。
 - `CHANGELOG.md`：工作日誌（修正、管理後台的更新、部署紀錄）。
 - `tests/server.test.js`：`node tests/server.test.js` 檢查權限與隱私規則。
 

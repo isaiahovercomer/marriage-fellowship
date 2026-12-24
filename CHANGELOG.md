@@ -2,6 +2,12 @@
 
 給維護的人看的紀錄：修正、管理後台的更新、部署。給所有人看的更新紀錄在 `app.js` 的 `VERSIONS`。
 
+## v0.2.3（2026/12/24）
+
+- 連結預覽縮圖 `img/og.png` 重做：內容置中（LINE 裁成正方形時標題不會被切掉）、標題改用和網站一樣的霞鶩文楷、加上網址 greatmystery.pages.dev。
+- `index.html` 補上 og:site_name、og:locale、og:image 的寬高與說明、twitter 的標題／說明／圖片；og:image 加上 `?v=`。
+- 新增 `tools/gen-images.py`（圖示與縮圖的產生程式）。圖示沒有改。
+
 ## v0.2.2（2026/12/24）
 
 - 網址改為 https://greatmystery.pages.dev/ （使用者選定）。前端搬到 Cloudflare Pages 專案 `greatmystery`（直接上傳），新增 `_headers` 與 `tools/build-site.sh`。
