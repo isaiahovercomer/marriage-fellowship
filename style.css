@@ -202,3 +202,16 @@ html[lang=en] .hero h1{font-size:21px;letter-spacing:0}
 .reader.msg .ol.l1{margin:1.5em 0 .3em;font-size:1.08em}.reader.msg .ol.l2{margin:1.1em 0 .2em}.reader.msg .ol.l3{margin:.6em 0 0 1.7em}
 .reader.msg .sc{margin:.5em 0 0;text-indent:0}.reader.msg .ds{margin:.3em 0 0}
 .reader p,.reader .ol span{overflow-wrap:anywhere}
+
+/* 見證選集：篇名清單與影片 */
+.tlist{list-style:none;margin:4px 0 0;padding:0}.tlist li{border-top:1px solid var(--line)}.tlist li:first-child{border-top:0}
+.tlist a{display:block;padding:11px 26px 11px 2px;color:var(--ink);text-decoration:none;font:700 16.5px/1.55 var(--disp);position:relative}
+.tlist a::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border-top:2px solid var(--gold);border-right:2px solid var(--gold);transform:translateY(-50%) rotate(45deg)}
+.tlist a:hover,.tlist a:focus-visible{color:var(--olive-d);background:var(--olive-bg);border-radius:8px}
+.vgrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));margin-top:6px}
+.vid{margin:0;display:grid;gap:8px}.vbox{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#2b2420}
+.vbox iframe,.vplay,.vplay img{position:absolute;inset:0;width:100%;height:100%;border:0}.vplay{padding:0;cursor:pointer;background:none}.vplay img{object-fit:cover}
+.vgo{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.vgo::after{content:"";position:absolute;left:25px;top:19px;border-left:19px solid var(--olive-d);border-top:12px solid transparent;border-bottom:12px solid transparent}
+.vlen{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12.5px;line-height:1;padding:4px 6px;border-radius:5px}
+.vid figcaption{display:grid;gap:2px;justify-items:start}.vid figcaption b{font:700 17px/1.45 var(--disp)}

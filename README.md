@@ -3,7 +3,7 @@
 在主裏成家：適婚聖徒用 LINE 或 Google 登入後填寫資料、交託服事的父老；父老瀏覽隱藏姓名的資料庫；系統只告訴聖徒該找哪一位父老交通。
 
 - 網站：https://greatmystery.pages.dev/ （Cloudflare Pages 專案 `greatmystery`，直接上傳；舊網址 isaiahovercomer.github.io/marriage-fellowship 會自動轉過來）
-- 目前版本：v0.4.0（2026/12/25）；後端 v0.4.0
+- 目前版本：v0.4.1（2026/12/25）；後端 v0.4.0
 - 隱私說明：https://greatmystery.pages.dev/privacy
 
 ## 架構
