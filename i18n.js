@@ -84,7 +84,7 @@ const D={
 '本人已開放給名單上的父老。':'The saint has opened these to the listed serving ones.','本人沒有開放給其他父老。':'The saint has not opened these to other serving ones.','請不要轉傳。':'Please do not forward them.',
 // 選讀
 '婚姻異象信息選讀':'Messages on the vision of marriage','關於婚姻異象的職事信息，供適婚聖徒與父老一同追求。':'Ministry messages on the vision of marriage, for the saints and the serving ones to pursue together.','內容預備中':'Content is being prepared','上傳後，篇目會依序列在這裏。':'Titles will be listed here in order once they are uploaded.','版面範例':'Layout sample',
-'婚姻見證選集':'Testimonies of marriage','弟兄姊妹在主裏成家的見證。':'Testimonies of brothers and sisters who built a home in the Lord.','綱目與信息的排版樣式，內容為示意文字':'Layout for outlines and messages; the text is a placeholder','見證的排版樣式，內容為示意文字':'Layout for testimonies; the text is a placeholder',
+'婚姻見證選集':'Testimonies of marriage','弟兄姊妹在主裏成家的見證，收錄「水深之處」文字與影音見證，可直接於本站閱讀。':'Testimonies of brothers and sisters who built a home in the Lord, with text and video testimonies from Luke54 readable right here.','結婚之後，在婚姻生活裏的學習與蒙恩。':'Lessons and grace in married life after the wedding.','婚姻修復與更新':'Restoration & Renewal','走過衝突、裂痕或低谷，在主裏重新得著挽回與更新。':'Walking through conflict, hurt, or valleys and finding restoration in the Lord.','「水深之處」頻道的夫婦專訪：已整理為去口語化文章並於文末嵌入播放畫面，也可直接點縮圖播放。':'Couple interviews from the Luke54 YouTube channel: edited into readable articles with the video embedded at the end, or tap the thumbnail to play.','這些見證出自福音網站「':'These testimonies come from the gospel site ','」和它的 YouTube 頻道。點篇名可直接在網站裏閱讀；影音見證也整理了逐字稿文章並在文末嵌入影片。':' and its YouTube channel. Tap any title to read here; video testimonies include edited articles with the player below.','閱讀文章':'Read article','觀看見證影片':'Watch the testimony video','原文出處：':'Original source: ','查看原始連結':'View original','見證選集收錄「水深之處」六十一篇文字婚姻見證全文，並將九支 YouTube 夫婦專訪轉為去口語化文章且於文末嵌入播放畫面，分成五類直接於站內閱讀。':'Testimonies now include 61 full-text marriage testimonies from Luke54 and 9 YouTube couple interviews edited into readable articles with embedded players, organized into five categories.','弟兄姊妹在主裏成家的見證。':'Testimonies of brothers and sisters who built a home in the Lord.','綱目與信息的排版樣式，內容為示意文字':'Layout for outlines and messages; the text is a placeholder','見證的排版樣式，內容為示意文字':'Layout for testimonies; the text is a placeholder',
 '改楷體':'Kai typeface','改明體':'Ming typeface','換底色':'Background','@閱讀工具':'Reading tools','@字縮小':'Smaller text','@字放大':'Larger text',
 // 說明
 '推薦之後怎麼作':'What to do after a recommendation','系統按契合度列出最多三位，只顯示對方父老的姓名、電話與一個編號。推薦是成對的，對方也會看到您父老的姓名與電話。':'Up to three are listed in order of match, showing only the other party’s serving one’s name, phone number and a code. Recommendations are mutual: the other party also sees your serving one’s name and phone number.',
@@ -126,7 +126,7 @@ const D={
 };
 const T2={'弟兄':'Brother','姊妹':'Sister'},LOW={'弟兄':'brother','姊妹':'sister'};
 const RX=[
-[/^(全部|等候與禱告|相遇與交往|成家以後|影音見證) (\d+)$/,m=>(I18N.text(m[1])||m[1])+' '+m[2]],
+[/^(全部|等候與禱告|相遇與交往|成家以後|婚姻修復與更新|影音見證) (\d+)$/,m=>(I18N.text(m[1])||m[1])+' '+m[2]],
 [/^目前只給信託父老看的欄位：(.+)。$/,m=>'Fields currently shown only to the entrusted serving one: '+m[1].split('、').map(x=>I18N.text(x)||x).join(', ')+'.'],
 [/^(.+?)(弟兄|姊妹)?，平安$/,m=>'Peace to you, '+(m[2]?T2[m[2]]+' ':'')+m[1]],
 [/^必填完成 (\d+)%$/,m=>'Required fields '+m[1]+'% done'],
