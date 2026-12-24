@@ -193,6 +193,8 @@ var LABELS=[[/^(適婚聖徒)?姓名/,'name'],[/^籍貫/,'origin'],[/^出生/,'b
 var CN={'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
 function parseText(txt){
  var o={},L={mustList:[],plusList:[],noList:[]},cur=null;
+ // PDF 常把「大、生、月」存成長得一樣的部首字元，先換回一般的字，才認得出標題
+ txt=String(txt).replace(/[\u2E80-\u2FDF\uF900-\uFAFF]/g,function(c){return c.normalize?c.normalize('NFKC'):c});
  String(txt).split(/\r?\n/).forEach(function(raw){
   var line=raw.trim();if(!line)return;
   if(/^請附上照片|^（個人及團體）|^\(個人及團體\)/.test(line)){cur=null;return}

@@ -133,6 +133,8 @@ function exportCsv(){
 async function adminAct(d){
  const v=id=>{const el=document.getElementById(id);return el?el.value.trim():''};
  switch(d.act){
+  case 'askadmindelphoto':ask('刪除這張照片','刪除後無法復原，本人也看不到這張照片了。確定要刪除嗎？','admindelphoto','確定刪除',`data-sid="${esc(d.sid)}" data-pid="${esc(d.pid)}"`);break;
+  case 'admindelphoto':{const j=await api('adminDeletePhoto',{id:d.sid,pid:d.pid}),i=S.saints.findIndex(x=>x.id===d.sid);if(i>=0)S.saints[i].photos=j.saint.photos;S.photos[d.sid]=(S.photos[d.sid]||[]).filter(x=>x.pid!==d.pid);$('#modal').hidden=true;render();toast('已刪除這張照片。');break}
   case 'af':S.aflt.f=d.f;S.sel=null;if(S.view!=='saints')go('saints');else render();break;
   case 'newsaint':S.from='saints';startEdit('admin',null);S.view='form';render();window.scrollTo(0,0);break;
   case 'editsaint':startEdit('admin',S.saints.find(x=>x.id===d.id));S.view='form';render();window.scrollTo(0,0);break;

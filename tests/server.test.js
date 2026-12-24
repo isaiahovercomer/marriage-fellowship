@@ -60,4 +60,45 @@ ok(call({action:'me',session:'nope'}).error==='SESSION_EXPIRED','bad session');o
 ok(call({action:'logout',session:g.session}).ok&&call({action:'me',session:g.session}).error==='SESSION_EXPIRED','logout');
 ok(db.logs(999).length>15,'logs written '+db.logs(999).length);
 ok(!JSON.stringify(db.logs(999)).match(/0900-100|163|教育研究所/),'logs carry no field values');
+// 照片：只有本人、信託父老、站長看得到；本人選「開放給所有父老」時其他父老才看得到
+{
+ const db2=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ const c2=q=>JSON.parse(JSON.stringify(h(db2,env,q)));
+ const lg=(p,who)=>c2({action:'login',provider:p,token:JSON.stringify(who)});
+ const J=k=>'data:image/jpeg;base64,'+String(k).repeat(3000);
+ const me=lg('line',{sub:'d-saint',name:'方以安'}),el=lg('line',{sub:'d-elder',name:'王恩典'}),ad=lg('google',{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com'}),nw=lg('line',{sub:'brand-new-2',name:'新人二'});
+ ok(c2({action:'addMyPhoto',session:me.session,data:'data:image/png;base64,AAAA'}).error==='INVALID','png rejected');
+ ok(c2({action:'addMyPhoto',session:me.session,data:'data:image/jpeg;base64,<script>'}).error==='INVALID','non-base64 rejected');
+ ok(c2({action:'addMyPhoto',session:me.session,data:'data:image/jpeg;base64,'+'A'.repeat(500000)}).error==='INVALID','oversize rejected');
+ ok(c2({action:'addMyPhoto',data:J('A')}).error==='SESSION_EXPIRED','photo needs login');
+ const p1=c2({action:'addMyPhoto',session:me.session,data:J('A')});ok(p1.ok&&p1.saint.id==='S001'&&p1.saint.photos.length===1&&p1.pid===p1.saint.photos[0],'first photo');
+ c2({action:'addMyPhoto',session:me.session,data:J('B')});const p3=c2({action:'addMyPhoto',session:me.session,data:J('C')});ok(p3.saint.photos.length===3,'three photos');
+ ok(c2({action:'addMyPhoto',session:me.session,data:J('D')}).error==='INVALID','fourth photo rejected');
+ const mine=c2({action:'photos',session:me.session,id:'S001'});ok(mine.ok&&mine.photos.length===3&&mine.photos[0].data===J('A')&&mine.photos[2].data===J('C'),'owner reads photos back intact');
+ ok(c2({action:'photos',session:nw.session,id:'S001'}).error==='FORBIDDEN','another saint cannot see photos');
+ ok(c2({action:'photos',id:'S001'}).error==='SESSION_EXPIRED','photos need login');
+ ok(c2({action:'adminDeletePhoto',session:me.session,id:'S001',pid:p1.pid}).error==='FORBIDDEN','saint cannot use admin delete');
+ // 存檔不會改到照片清單
+ const sv=c2({action:'saveMyProfile',session:me.session,data:{hobby:'爬山',photos:['HACK'],photoShare:''}});ok(sv.ok&&sv.saint.photos.length===3&&sv.saint.photos.indexOf('HACK')<0,'profile save cannot forge photo list');
+ const s1=db2.saints().find(x=>x.id==='S001'),own1=s1.eName==='王恩典'||s1.e2Name==='王恩典';
+ const other=db2.saints().find(x=>x.eName!=='王恩典'&&x.e2Name!=='王恩典'&&x.verified&&x.status!=='pause'&&x.id!=='S001');
+ ok(!!other,'found a saint of another elder');
+ db2.savePhoto('PX1',other.id,J('X'));other.photos=['PX1'];other.photoShare='不公開';
+ ok(c2({action:'photos',session:el.session,id:other.id}).error==='FORBIDDEN','other elder blocked when not shared');
+ let ed2=c2({action:'elderData',session:el.session}).saints.find(x=>x.id===other.id);ok(ed2&&!('photos' in ed2)&&!('photoShare' in ed2)&&!('name' in ed2),'elder list hides unshared photos');
+ other.photoShare='開放給所有父老';
+ const sh=c2({action:'photos',session:el.session,id:other.id});ok(sh.ok&&sh.photos.length===1&&sh.photos[0].data===J('X'),'shared photos visible to listed elders');
+ ed2=c2({action:'elderData',session:el.session}).saints.find(x=>x.id===other.id);ok(ed2.photos.join()==='PX1'&&!('name' in ed2)&&!('phone' in ed2),'elder list shows shared photo ids without name');
+ ok(c2({action:'photos',session:nw.session,id:other.id}).error==='FORBIDDEN','shared photos still hidden from saints');
+ other.status='pause';ok(c2({action:'photos',session:el.session,id:other.id}).error==='FORBIDDEN','paused saint photos hidden from other elders');other.status='open';
+ if(own1)ok(c2({action:'photos',session:el.session,id:'S001'}).photos.length===3,'trusted elder sees photos');
+ ok(c2({action:'photos',session:ad.session,id:'S001'}).photos.length===3,'admin sees photos');
+ ok(c2({action:'deleteMyPhoto',session:me.session,pid:'PX1'}).error==='NOT_FOUND','cannot delete another saint photo');
+ const d1=c2({action:'deleteMyPhoto',session:me.session,pid:p1.pid});ok(d1.ok&&d1.saint.photos.length===2&&db2.photosOf('S001').length===2,'delete own photo');
+ const d2=c2({action:'adminDeletePhoto',session:ad.session,id:'S001',pid:d1.saint.photos[0]});ok(d2.ok&&db2.photosOf('S001').length===1,'admin delete photo');
+ const n1=c2({action:'addMyPhoto',session:nw.session,data:J('N')});ok(n1.ok&&n1.saint.photos.length===1&&c2({action:'me',session:nw.session}).user.saintId===n1.saint.id,'photo before profile creates the record');
+ c2({action:'deleteMyProfile',session:nw.session});ok(db2.photosOf(n1.saint.id).length===0,'deleting profile deletes photos');
+ c2({action:'adminDeleteSaint',session:ad.session,id:other.id});ok(db2.photosOf(other.id).length===0,'admin deleting a saint deletes photos');
+ const lg2=JSON.stringify(db2.logs(999));ok(/新增照片/.test(lg2)&&/刪除照片/.test(lg2)&&!/base64/.test(lg2),'photo logs carry no image data');
+}
 console.log('server tests passed:',n);

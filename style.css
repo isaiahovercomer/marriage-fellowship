@@ -162,3 +162,18 @@ textarea{line-height:1.65;resize:vertical}
 .busy{position:fixed;inset:0 0 auto 0;height:4px;z-index:50;background:linear-gradient(90deg,var(--gold),var(--olive),var(--gold));background-size:200% 100%;animation:busy 1.1s linear infinite}
 .busy[hidden]{display:none}
 @keyframes busy{to{background-position:-200% 0}}
+
+/* 照片 */
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:420px}
+.ph{margin:0;display:grid;gap:6px;justify-items:center}
+.phv,.phw,.phadd{display:block;width:100%;aspect-ratio:4/5;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#FFF6E9;padding:0}
+.phv{cursor:zoom-in}.phv img{width:100%;height:100%;object-fit:cover;display:block}
+.phw{background:linear-gradient(100deg,#FFF1DE 30%,#FFF9EF 50%,#FFF1DE 70%);background-size:200% 100%;animation:phw 1.4s linear infinite}
+@keyframes phw{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.phw{animation:none}}
+.phx{border:0;background:none;color:#A04A3A;font:inherit;font-size:13.5px;padding:4px 8px;min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.phadd{display:grid;place-content:center;justify-items:center;gap:2px;border:1.5px dashed #C9B8A3;color:var(--ink2);font-size:13.5px;cursor:pointer;text-align:center}
+.phadd b{font-size:26px;line-height:1;font-weight:400;color:var(--olive,#5E7B4F)}
+.phadd:focus-within,.phv:focus-visible,.phx:focus-visible{outline:3px solid #E3A93F;outline-offset:2px}
+.phbig{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:14px}
+.impstate:empty{display:none}.impstate{color:#4A6A3C;font-weight:500}

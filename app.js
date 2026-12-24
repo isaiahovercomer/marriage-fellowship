@@ -13,6 +13,7 @@ const VIS_S={t:'不公開',age:'其他父老只看年次',pub:'會顯示給被�
 const S={user:null,session:'',view:'login',step:0,sel:null,from:null,doc:null,open:null,showMiss:false,auto:{},imp:'',
  flt:{g:'',a:'',q:''},my:null,recs:null,pub:{},edit:null,editMode:'',dirty:false,eSaints:null,eSet:null,
  saints:[],elders:[],accounts:[],logs:[],set:null,sheetUrl:'',aflt:{q:'',f:'all'},lflt:'',rd:{size:18,font:'ming',bg:'paper'}};
+S.photos={};S.photoWait={};S.impState='';
 const VIEWS={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -86,7 +87,7 @@ async function doLogin(provider,token){
  catch(e){toast(e.message);if(provider==='line'&&window.liff){try{liff.logout()}catch(_){}}}
 }
 function signOut(silent){
- const had=S.session;S.session='';S.user=null;S.my=null;S.recs=null;S.eSaints=null;S.saints=[];S.accounts=[];S.logs=[];S.edit=null;store.set('mf_session',null);
+ const had=S.session;S.session='';S.user=null;S.my=null;S.recs=null;S.eSaints=null;S.saints=[];S.accounts=[];S.logs=[];S.edit=null;S.photos={};S.photoWait={};store.set('mf_session',null);
  if(had&&!silent)api('logout',{session:had}).catch(()=>{});
  try{if(window.liff&&liff.isLoggedIn())liff.logout()}catch(e){}
  try{if(window.google)google.accounts.id.disableAutoSelect()}catch(e){}
@@ -165,19 +166,104 @@ function field(f,p){
  if(f.ty==='one'||f.ty==='many')c=`<div class="chips" role="group" aria-label="${esc(f.l)}">${f.o.map(o=>`<button type="button" class="chip" data-k="${f.k}" data-v="${esc(o)}" aria-pressed="${f.ty==='one'?v===o:has(v,o)}">${esc(o)}</button>`).join('')}</div>`;
  else if(f.ty==='sel')c=`<select id="${id}" data-k="${f.k}"><option value="">請選擇</option>${f.o.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}${v&&f.o.indexOf(v)<0?`<option selected>${esc(v)}</option>`:''}</select>`;
  else if(f.ty==='area')c=`<textarea id="${id}" data-k="${f.k}" rows="4" placeholder="${esc(f.ph||'')}">${esc(v||'')}</textarea>`;
- else if(f.ty==='photos')c=`<p class="small">照片上傳功能準備中，開放後會通知您補上。</p>`;
+ else if(f.ty==='photos')c=S.editMode==='my'?photoEditor():`<p class="small">照片請回到這位聖徒的資料頁查看。</p>`;
  else c=`<input id="${id}" data-k="${f.k}" type="${f.ty==='num'?'number':f.ty==='date'&&v&&!/^\d{4}-\d{2}-\d{2}$/.test(v)?'text':f.ty}" ${f.ty==='num'?'inputmode="decimal"':''} value="${esc(v==null?'':v)}" placeholder="${esc(f.ph||'')}">`;
  return `<div class="fld ${miss?'miss':''}">${grp?`<span class="lab">${f.l}${tg}</span>`:`<label class="lab" for="${id}">${f.l}${tg}</label>`}${c}${f.h?`<p class="hint">${f.h}</p>`:''}${miss?'<p class="err">這一欄是必填</p>':''}</div>`;
+}
+// ---- 照片：選好就縮小、存到後端；只給有權限的人看 ----
+const PHOTO_N=3,PHOTO_OPEN_ALL='開放給所有父老';
+function photoTiles(sid,ids,mode){
+ const c=S.photos[sid];
+ return ids.map((pid,i)=>{const d=c&&c.find(x=>x.pid===pid);
+  return `<figure class="ph">${d?`<button type="button" class="phv" data-act="viewphoto" data-sid="${esc(sid)}" data-pid="${esc(pid)}" aria-label="放大第 ${i+1} 張照片"><img src="${esc(d.data)}" alt="第 ${i+1} 張照片"></button>`:'<span class="phw" role="img" aria-label="照片載入中"></span>'}${mode?`<button type="button" class="phx" data-act="${mode==='my'?'askdelphoto':'askadmindelphoto'}" data-sid="${esc(sid)}" data-pid="${esc(pid)}">刪除</button>`:''}</figure>`}).join('');
+}
+function photoEditor(){
+ const sid=S.my?S.my.id:'',ids=(S.my&&S.my.photos)||[];
+ return `<div class="photos" ${sid&&ids.length?`data-photos="${esc(sid)}"`:''}>${photoTiles(sid,ids,'my')}${ids.length<PHOTO_N?`<label class="phadd" for="photoFile"><b>＋</b><span>加一張照片</span></label><input type="file" id="photoFile" accept="image/*" hidden>`:''}</div>
+ <p class="hint">已放 ${ids.length} 張，最多 ${PHOTO_N} 張。照片選好就會存起來，不用再按儲存。</p>
+ <p class="hint">照片只有您信託的父老和負責婚姻服事的弟兄看得到；下面選「${PHOTO_OPEN_ALL}」，名單上的其他父老才看得到。被推薦的一方看不到照片。</p>`;
+}
+function photoCard(p,adminMode,full){
+ if(!p.photos||!p.photos.length)return '';
+ return `<section class="card"><h2>${ic('user','b')}照片</h2><div class="photos" data-photos="${esc(p.id)}">${photoTiles(p.id,p.photos,adminMode?'admin':'')}</div><p class="small">${full?(p.photoShare===PHOTO_OPEN_ALL?'本人已開放給名單上的父老。':'本人沒有開放給其他父老。')+'請不要轉傳。':'本人同意開放給服事的父老，請不要轉傳。'}</p></section>`;
+}
+function hydratePhotos(){   // 畫面上有還沒載入的照片，就向後端要一次
+ document.querySelectorAll('[data-photos]').forEach(el=>{const sid=el.dataset.photos;
+  if(!sid||S.photos[sid]||S.photoWait[sid]||!S.user)return;S.photoWait[sid]=1;
+  api('photos',{id:sid}).then(j=>{S.photos[sid]=j.photos||[]}).catch(()=>{S.photos[sid]=[]}).then(()=>{delete S.photoWait[sid];if(document.querySelector('[data-photos="'+sid+'"]'))render()})});
+}
+async function shrinkPhoto(file){
+ let bmp;
+ try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
+ catch(e){bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('這個檔案讀不出來，請換一張照片。'));im.src=URL.createObjectURL(file)})}
+ let side=1000,q=.82,out='';
+ for(let i=0;i<7;i++){
+  const k=Math.min(1,side/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);
+  if(out.length<=300000)break;if(q>.62)q-=.1;else side=Math.round(side*.8);
+ }
+ if(out.length>400000||out.indexOf('data:image/jpeg;base64,')!==0)throw new Error('這張照片處理不了，請換一張。');
+ return out;
+}
+async function addPhoto(file){
+ if(!/^image\//.test(file.type||'')&&!/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name||''))throw new Error('請選照片檔。');
+ const data=await shrinkPhoto(file),j=await api('addMyPhoto',{data:data});
+ S.my=j.saint;if(S.edit&&S.editMode==='my'){S.edit.photos=j.saint.photos;if(!S.edit.id)S.edit.id=j.saint.id}
+ S.photos[j.saint.id]=(S.photos[j.saint.id]||[]).concat([{pid:j.pid,data:data}]);render();toast('照片已存好。');
+}
+// ---- 照片、PDF、Word 自動辨識：都在這台裝置上處理，檔案不會上傳 ----
+const LIB={tess:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',pdf:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',pdfw:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',docx:'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js'};
+const libP={};
+const lib=k=>libP[k]||(libP[k]=loadScript(LIB[k]).catch(e=>{delete libP[k];throw new Error('辨識程式下載失敗，請檢查網路後再試一次。')}));
+function impSay(m){S.impState=m;const el=$('#impState');if(el)el.textContent=m}
+const tidyOcr=t=>String(t||'').replace(/([\u3400-\u9fff\u3000-\u303f\uff00-\uffef])[ \t]+(?=[\u3400-\u9fff\u3000-\u303f\uff00-\uffef])/g,'$1').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+async function ocrImages(list){
+ await lib('tess');impSay('正在準備文字辨識（第一次要下載辨識資料，請稍候）…');
+ const w=await Tesseract.createWorker(['chi_tra','eng'],1,{logger:m=>{if(m.status==='recognizing text')impSay('正在辨識文字… '+Math.round(m.progress*100)+'%');else if(/load|initializ/.test(m.status))impSay('正在準備文字辨識（第一次要下載辨識資料，請稍候）… '+Math.round((m.progress||0)*100)+'%')}});
+ let out='';
+ try{for(let i=0;i<list.length;i++){if(list.length>1)impSay('正在辨識第 '+(i+1)+' 頁，共 '+list.length+' 頁…');const r=await w.recognize(list[i]);out+=(out?'\n':'')+r.data.text}}
+ finally{try{await w.terminate()}catch(e){}}
+ return tidyOcr(out);
+}
+async function imageForOcr(file){
+ let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){throw new Error('這個檔案讀不出來，請換一個檔案。')}
+ const k=Math.min(1,2200/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);return c;
+}
+async function pdfText(file){
+ await lib('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+ const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,n=Math.min(doc.numPages,8);let txt='';
+ for(let i=1;i<=n;i++){impSay('正在讀第 '+i+' 頁，共 '+n+' 頁…');const pg=await doc.getPage(i),tc=await pg.getTextContent();let y=null,line='';
+  tc.items.forEach(it=>{const ty=it.transform?Math.round(it.transform[5]):y;if(y!==null&&Math.abs(ty-y)>3){txt+=line+'\n';line=''}y=ty;line+=it.str});txt+=line+'\n'}
+ if(txt.replace(/\s/g,'').length>=30)return {text:txt,ocr:false};
+ const pages=[];   // 掃描檔沒有文字，把前幾頁畫成圖再辨識
+ for(let i=1;i<=Math.min(n,3);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;pages.push(c)}
+ return {text:await ocrImages(pages),ocr:true};
+}
+async function importFile(file){
+ const name=(file.name||'').toLowerCase(),type=file.type||'';let text='',ocr=false;
+ try{
+  if(/\.txt$/.test(name)||type==='text/plain')text=await file.text();
+  else if(/\.docx$/.test(name)){impSay('正在讀 Word 檔…');await lib('docx');text=(await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value}
+  else if(/\.doc$/.test(name))throw new Error('舊版 Word（.doc）讀不了，請另存成 .docx 或 PDF 再選一次。');
+  else if(/\.pdf$/.test(name)||type==='application/pdf'){impSay('正在讀 PDF…');const r=await pdfText(file);text=r.text;ocr=r.ocr}
+  else if(/^image\//.test(type)||/\.(jpe?g|png|webp|heic|heif|bmp|gif)$/.test(name)){text=await ocrImages([await imageForOcr(file)]);ocr=true}
+  else throw new Error('這種檔案讀不了，請選照片、PDF、Word（.docx）或文字檔。');
+ }catch(e){impSay('');throw e}
+ if(!text.trim()){impSay('');throw new Error('沒有讀到文字。照片請拍正、拍清楚一點再試。')}
+ if(ocr){S.imp=text;impSay('已辨識出 '+text.replace(/\s/g,'').length+' 個字，放在上面的框裏。請看一下有沒有認錯，改好再按「辨識並帶入」。');render();const b=$('#impText');if(b)b.focus()}
+ else{impSay('');applyImport(text)}
 }
 function startEdit(mode,rec){S.editMode=mode;S.edit=clone(rec||blank());if(mode==='admin'){S.edit._st=STATUS[S.edit.status||'open'];S.edit._vf=S.edit.verified===false?'未確認':'已確認'}S.dirty=false;S.auto={};S.showMiss=false;S.step=0}
 VIEWS.form=()=>{
  if(!S.edit||(S.editMode!=='admin'&&S.editMode!=='my'))startEdit('my',S.my);
  const p=S.edit,steps=editSteps(),i=Math.min(S.step,steps.length-1),st=steps[i],rs=reqStat(p),adm=S.editMode==='admin';
  const stps=steps.map((s,j)=>{const m=s.f.filter(f=>f.req&&fieldShown(f,p)&&!fieldFilled(p,f)).length;return `<button type="button" class="stp" data-step="${j}" ${j===i?'aria-current="step"':''}><i class="${m?'':'done'}">${m?j+1:'✓'}</i>${s.t}</button>`}).join('');
- const imp=!adm&&i===0||adm&&i===1?`<section class="card"><h2>${ic('book')}已經有打好的資料？先帶入</h2><p class="small">把資料文字貼進來，系統先填好能辨識的欄位，其餘空格再補。</p>
+ const imp=!adm&&i===0||adm&&i===1?`<section class="card"><h2>${ic('book')}已經有打好的資料？先帶入</h2><p class="small">把資料文字貼進來，或選一張照片、一個 PDF 或 Word 檔，系統先填好能辨識的欄位，其餘空格再補。</p>
   <label class="lab" for="impText">貼上資料文字</label><textarea id="impText" rows="4" placeholder="例：1.姓名：……　2.籍貫：……">${esc(S.imp)}</textarea>
-  <div class="row"><button class="btn soft" data-act="parse">辨識並帶入</button><label class="btn ghost" for="impFile">選擇文字檔</label><input type="file" id="impFile" accept=".txt,text/plain" hidden></div>
-  <p class="hint">目前可以帶入貼上的文字與 TXT 檔；照片、PDF、Word 的自動辨識準備中。</p></section>`:'';
+  <div class="row"><button class="btn soft" data-act="parse">辨識並帶入</button><label class="btn ghost" for="impFile">選擇照片或檔案</label><input type="file" id="impFile" accept="image/*,.pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></div>
+  <p id="impState" class="small impstate" role="status">${esc(S.impState)}</p>
+  <p class="hint">可以選照片、PDF、Word（.docx）或文字檔。辨識在您這台手機或電腦上進行，檔案不會上傳。打字的資料辨識得比較準；手寫的表格容易認錯，帶入後請逐欄檢查。</p></section>`:'';
  return `<section>${adm?`<div><button class="btn sm ghost" data-act="canceledit">不儲存，回上一頁</button></div>`:''}<h1>${adm?(p.id?'編輯 '+esc(p.id):'新增聖徒資料')+'｜':''}${st.t}</h1>${st.d?`<p class="lead">${st.d}</p>`:''}
   <div class="bar" role="progressbar" aria-valuenow="${rs.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="必填完成度"><span style="width:${rs.pct}%"></span></div>
   <p class="small">第 ${i+1} 步，共 ${steps.length} 步。必填已完成 ${rs.d}／${rs.t}；有 <b class="req">＊</b> 的是必填。</p><div class="stps">${stps}</div></section>
@@ -257,7 +343,7 @@ function vDetail(p,adminMode){
  <section><h1>${title}</h1><div class="row" style="margin-top:6px"><span class="code">${esc(p.id)}</span>${pill(p.status==='open'?'ok':'talk',STATUS[p.status]||'')}${p.verified?'':pill('warn','等候父老確認')}${tags(facts(p))}</div></section>
  ${adminMode&&window.adminDetailTop?adminDetailTop(p):''}
  <section class="card"><h2>${ic('users','b')}聯絡窗口</h2><p class="whon">${eLabel(p)}</p>${contact(p)}${full?'':'<p class="small">姓名、電話與健康資料不在這裏顯示。看了合適，請聯絡這位父老並告訴他編號。</p>'}</section>
- ${p.note?`<section class="card"><h2>${ic('pen')}服事者備註</h2><p style="white-space:pre-wrap">${esc(p.note)}</p></section>`:''}${secs}${adminMode&&window.adminDetailBottom?adminDetailBottom(p):''}`;
+ ${photoCard(p,adminMode,full)}${p.note?`<section class="card"><h2>${ic('pen')}服事者備註</h2><p style="white-space:pre-wrap">${esc(p.note)}</p></section>`:''}${secs}${adminMode&&window.adminDetailBottom?adminDetailBottom(p):''}`;
 }
 function breakdown(m){
  return `<div class="parts">${Object.keys(W_LABEL).map(k=>{const v=Math.round((m.x.p[k]+m.y.p[k])/2*100);return `<span>${W_LABEL[k]}</span><div class="meter"><span style="width:${v}%"></span></div><span>${v}</span>`}).join('')}</div>
@@ -310,6 +396,7 @@ VIEWS.rules=()=>`<section><h1>配對方式與資料保護</h1></section>
   <tr><td>姓名、電話、LINE</td><td>看得到</td><td>看得到</td><td>不顯示</td><td>不顯示</td></tr>
   <tr><td>年齡、學經歷、召會生活、心願、家庭、成家想法、對象條件</td><td>看得到</td><td>看得到</td><td>看得到</td><td>不顯示</td></tr>
   <tr><td>健康資料</td><td>看得到</td><td>看得到</td><td>不顯示</td><td>不顯示</td></tr>
+  <tr><td>照片</td><td>看得到</td><td>看得到</td><td>本人開放才看得到</td><td>不顯示</td></tr>
   <tr><td>信託父老的姓名與電話</td><td>看得到</td><td>看得到</td><td>看得到</td><td>看得到</td></tr></tbody></table></div></section>
  <section class="card"><h2>${ic('heart')}契合度怎麼算</h2><p>先排除不合適的情形（年齡差超出任一方填的範圍、符合任一方的「不能接受」），再就十個項目計分：${Object.keys(W_LABEL).map(k=>W_LABEL[k]).join('、')}。雙方各算一次再合併，兩邊都合適才會排在前面。</p><p class="small">主觀的條件（例如看得順眼、眼神明亮）不計分，原文交給父老參考。分數只是幫助父老縮小範圍，結果讓神作主。</p></section>
  <section class="card"><h2>${ic('leaf','g')}資料保護</h2><ul class="plain"><li>送出前要勾選同意，資料只用在婚姻服事。</li><li>本人可以隨時修改、暫停，或刪除全部資料。</li><li>配對在後端計算，別人的手機拿不到您的資料。</li><li>每一次查看與修改都留有紀錄。</li></ul></section>`;
@@ -328,6 +415,7 @@ function render(){
  $('#main').innerHTML=(VIEWS[S.view]||VIEWS.login)();
  const cur=tabs.querySelector('[aria-current]');if(cur)tabs.scrollLeft=cur.offsetLeft-(tabs.clientWidth-cur.offsetWidth)/2;
  if(S.view==='login')mountGoogle();
+ hydratePhotos();
 }
 function go(v){
  if(S.dirty&&S.view==='form'&&v!=='form'&&S.editMode==='my'&&S.user){   // 離開表單時自動存起來
@@ -343,7 +431,7 @@ function go(v){
 function applyImport(txt){
  const r=parseText(txt),p=S.edit,keys=Object.keys(r);
  if(!keys.length){toast('沒有辨識到欄位。請確認文字裏有「姓名：」這類標題。');return}
- keys.forEach(k=>{p[k]=r[k];S.auto[k]=1});S.dirty=true;S.imp='';render();toast('已帶入 '+keys.length+' 個欄位，請逐步檢查後儲存。');
+ keys.forEach(k=>{p[k]=r[k];S.auto[k]=1});S.dirty=true;S.imp='';S.impState='';render();toast('已帶入 '+keys.length+' 個欄位，請逐步檢查後儲存。');
 }
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
@@ -374,6 +462,9 @@ async function act(d,t){
   case 'back':if(S.doc){S.doc=null}else{const f=S.from;S.sel=null;S.from=null;S.view=f&&VIEWS[f]&&f!=='saint'&&f!=='form'?f:(S.view==='saint'?'saints':S.view)}render();window.scrollTo(0,0);break;
   case 'verify':await api('elderVerify',{id:d.id});{const a=(S.eSaints||[]).find(x=>x.id===d.id);if(a)a.verified=true;const b=S.saints.find(x=>x.id===d.id);if(b)b.verified=true}render();toast('已確認，這位聖徒的資料會交給服事的父老們。');break;
   case 'toggle':S.open=S.open===d.id?null:d.id;render();break;
+  case 'viewphoto':{const c=(S.photos[d.sid]||[]).find(x=>x.pid===d.pid);if(c)openModal('照片',`<img class="phbig" src="${esc(c.data)}" alt="放大的照片">`);break}
+  case 'askdelphoto':ask('刪除這張照片','刪除後無法復原。確定要刪除嗎？','delphoto','確定刪除',`data-pid="${esc(d.pid)}"`);break;
+  case 'delphoto':{const j=await api('deleteMyPhoto',{pid:d.pid});S.my=j.saint;if(S.edit&&S.editMode==='my')S.edit.photos=j.saint.photos;S.photos[j.saint.id]=(S.photos[j.saint.id]||[]).filter(x=>x.pid!==d.pid);$('#modal').hidden=true;render();toast('已刪除這張照片。');break}
   case 'askdelme':ask('刪除我的全部資料','刪除後無法復原，父老們也不會再看到您的資料。確定要刪除嗎？','delme','確定刪除');break;
   case 'delme':await api('deleteMyProfile');S.my=null;S.recs=null;S.edit=null;$('#modal').hidden=true;go('home');toast('已刪除您的全部資料。');break;
   default:if(window.adminAct)await adminAct(d,t);
@@ -408,7 +499,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.dataset.k&&S.edit&&(t.tagName==='SELECT'||t.type==='checkbox'||t.type==='date'))render();
- if(t.id==='impFile'&&t.files[0]){const rd=new FileReader();rd.onload=()=>applyImport(String(rd.result));rd.readAsText(t.files[0])}
+ if(t.id==='impFile'&&t.files[0]){const f=t.files[0];t.value='';importFile(f).catch(err=>toast(err.message||'讀取失敗，請再試一次。'))}
+ if(t.id==='photoFile'&&t.files[0]){const f=t.files[0];t.value='';addPhoto(f).catch(err=>toast(err.message||'照片沒有存成功，請再試一次。'))}
  if(window.adminChange)adminChange(t);
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.hidden=true});

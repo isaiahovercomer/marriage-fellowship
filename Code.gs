@@ -242,6 +242,8 @@ if(typeof module!=='undefined')module.exports={STEPS:STEPS,FIELDS:FIELDS,MULTI:M
 // db：資料存取介面（試算表或示範用的記憶體資料）；env：驗證登入、時間、雜湊等環境功能
 var DEFAULT_SETTINGS={weights:W_DEFAULT,minPool:5,minScore:60,cap:3,recOpen:false,adminEmails:'',googleClientId:'',lineChannelId:'',verseText:'',verseRef:''};
 var SESSION_DAYS=60;
+var PHOTO_MAX=3,PHOTO_MAX_CHARS=420000;   // 每人最多 3 張；一張照片（縮小後的 JPEG）最多約 300 KB
+var PHOTO_OPEN='開放給所有父老';
 var SYS_ADMIN=['src','ts','elderRaw','flag','acct','updated','consentAt','skip'];   // 只有站長看得到的系統欄位
 var ROLE_ZH={admin:'站長',elder:'父老',saint:'聖徒'};
 function coreErr(code,msg){var e=new Error(msg);e.code=code;return e}
@@ -265,6 +267,7 @@ function ownView(s){var o={},k;for(k in s)if(SYS_ADMIN.indexOf(k)<0||k==='update
 function elderView(s){
  var o={id:s.id,status:s.status,verified:s.verified,note:s.note||''};
  FIELDS.forEach(function(f){if(f.vis==='t'||f.ty==='check'||f.ty==='photos'||f.k==='photoShare')return;var v=s[f.k];if(f.vis==='age')v=String(v||'').slice(0,4);if(v!==undefined)o[f.k]=v});
+ if(s.photoShare===PHOTO_OPEN&&s.photos&&s.photos.length)o.photos=s.photos;   // 本人選「開放給所有父老」才看得到照片
  return o;
 }
 function isAdminEmail(st,email){if(!email)return false;var e=String(email).toLowerCase();return String(st.adminEmails||'').toLowerCase().split(/[\s,;，、]+/).filter(Boolean).indexOf(e)>=0}
@@ -339,7 +342,30 @@ function route_(db,env,q){
   var ch=changedLabels(before,cur);if(before.status!==cur.status&&!isNew)ch.push('狀態');
   log(isNew?'新增自己的資料':'修改自己的資料',cur.id,ch.slice(0,12).join('、')+(ch.length>12?'…等 '+ch.length+' 欄':''));
   return {ok:true,saint:ownView(cur)}}
- case 'deleteMyProfile':{if(me.saintId&&findSaint(me.saintId)){db.deleteSaint(me.saintId);log('刪除自己的資料',me.saintId)}me.saintId='';db.saveAccount(me);return {ok:true}}
+ case 'deleteMyProfile':{if(me.saintId&&findSaint(me.saintId)){db.deletePhotosOf(me.saintId);db.deleteSaint(me.saintId);log('刪除自己的資料',me.saintId)}me.saintId='';db.saveAccount(me);return {ok:true}}
+ case 'addMyPhoto':{
+  var pd=String(q.data||'');
+  if(!/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(pd)||pd.length>PHOTO_MAX_CHARS)throw coreErr('INVALID','照片格式不對或檔案太大，請重新選一張');
+  var ps=me.saintId?findSaint(me.saintId):null;
+  if(!ps){ps={id:db.nextId('S'),status:'open',verified:false,src:'本人填寫',ts:env.stamp(),acct:me.id,elderRaw:'',note:'',flag:'',skip:[],photos:[]};me.saintId=ps.id;db.saveAccount(me)}
+  ps.photos=ps.photos||[];
+  if(ps.photos.length>=PHOTO_MAX)throw coreErr('INVALID','最多放 '+PHOTO_MAX+' 張照片，請先刪掉一張');
+  var pid='P'+env.uuid().slice(0,12);db.savePhoto(pid,ps.id,pd);ps.photos=ps.photos.concat([pid]);ps.updated=env.stamp();db.saveSaint(ps);
+  log('新增照片',ps.id);return {ok:true,saint:ownView(ps),pid:pid}}
+ case 'deleteMyPhoto':{
+  var dsn=me.saintId?findSaint(me.saintId):null,dp=String(q.pid||'');
+  if(!dsn||(dsn.photos||[]).indexOf(dp)<0)throw coreErr('NOT_FOUND','找不到這張照片');
+  db.deletePhoto(dp);dsn.photos=dsn.photos.filter(function(x){return x!==dp});dsn.updated=env.stamp();db.saveSaint(dsn);
+  log('刪除照片',dsn.id);return {ok:true,saint:ownView(dsn)}}
+ case 'photos':{   // 照片只給：本人、信託父老、負責服事的弟兄；本人選「開放給所有父老」時，名單上的父老也看得到
+  var tg=findSaint(String(q.id||''));if(!tg)throw coreErr('NOT_FOUND','找不到這筆資料');
+  var shared=E&&tg.photoShare===PHOTO_OPEN&&tg.verified&&tg.status!=='pause';
+  if(!(me.saintId===tg.id||A||(E&&mineOf(tg))||shared))throw coreErr('FORBIDDEN','這個帳號不能看這些照片');
+  var want=tg.photos||[];
+  return {ok:true,photos:want.length?db.photosOf(tg.id).filter(function(x){return want.indexOf(x.pid)>=0}):[]}}
+ case 'adminDeletePhoto':{need(A);
+  var ads=findSaint(String(q.id||'')),adp=String(q.pid||'');if(!ads||(ads.photos||[]).indexOf(adp)<0)throw coreErr('NOT_FOUND','找不到這張照片');
+  db.deletePhoto(adp);ads.photos=ads.photos.filter(function(x){return x!==adp});db.saveSaint(ads);log('站長刪除照片',ads.id);return {ok:true,saint:ads}}
  case 'myRecs':return Object.assign({ok:true},recsFor(db,st,me));
  case 'skipRec':{var m=me.saintId?findSaint(me.saintId):null;if(!m)throw coreErr('NOT_FOUND','找不到您的資料');m.skip=(m.skip||[]).concat([String(q.id)]);db.saveSaint(m);log('標記先不考慮',m.id,String(q.id));return Object.assign({ok:true},recsFor(db,st,me))}
  case 'elderData':{need(E);
@@ -359,7 +385,7 @@ function route_(db,env,q){
   var cl=changedLabels(was,rec);['status','verified','note','flag'].forEach(function(k){if(old&&JSON.stringify(was[k])!==JSON.stringify(rec[k]))cl.push({status:'狀態',verified:'父老確認',note:'服事者備註',flag:'需確認事項'}[k])});
   log(old?'修改聖徒資料':'新增聖徒資料',rec.id,cl.slice(0,12).join('、')+(cl.length>12?'…等 '+cl.length+' 欄':''));
   return {ok:true,saint:rec}}
- case 'adminDeleteSaint':{need(A);var del=findSaint(String(q.id));if(!del)throw coreErr('NOT_FOUND','找不到這筆資料');db.deleteSaint(del.id);
+ case 'adminDeleteSaint':{need(A);var del=findSaint(String(q.id));if(!del)throw coreErr('NOT_FOUND','找不到這筆資料');db.deletePhotosOf(del.id);db.deleteSaint(del.id);
   db.accounts().forEach(function(a){if(a.saintId===del.id){a.saintId='';db.saveAccount(a)}});log('刪除聖徒資料',del.id,(del.gender||'')+' '+String(del.birth||'').slice(0,4)+' 年次');return {ok:true}}
  case 'adminSaveElder':{need(A);var e=q.elder||{},nm=String(e.name||'').trim();if(!nm)throw coreErr('INVALID','父老姓名要填');
   var el={name:nm,title:String(e.title||''),phone:String(e.phone||''),line:String(e.line||''),hall:String(e.hall||''),note:String(e.note||'')};
@@ -399,6 +425,10 @@ function memDb(T){
   accounts:function(){return T.accounts},saveAccount:function(o){put(T.accounts,'id',o)},deleteAccount:function(id){T.accounts=T.accounts.filter(function(x){return x.id!==id})},
   sessions:function(){return T.sessions},addSession:function(o){T.sessions.push(o)},deleteSession:function(h){T.sessions=T.sessions.filter(function(x){return x.hash!==h})},
   addLog:function(o){T.logs.unshift(o)},logs:function(n){return T.logs.slice(0,n)},
+  savePhoto:function(pid,sid,data){T.photos=T.photos||[];T.photos.push({pid:pid,sid:sid,data:data})},
+  photosOf:function(sid){return (T.photos||[]).filter(function(x){return x.sid===sid}).map(function(x){return {pid:x.pid,data:x.data}})},
+  deletePhoto:function(pid){T.photos=(T.photos||[]).filter(function(x){return x.pid!==pid})},
+  deletePhotosOf:function(sid){T.photos=(T.photos||[]).filter(function(x){return x.sid!==sid})},
   settings:function(){return T.settings},saveSettings:function(p){for(var k in p)T.settings[k]=p[k]},
   nextId:function(p){var arr=p==='S'?T.saints:T.accounts,m=0;arr.forEach(function(x){var n=parseInt(String(x.id).replace(/\D/g,''),10);if(n>m)m=n});return p+('00'+(m+1)).slice(-3)}
  };
@@ -417,12 +447,35 @@ var ACCT_COLS=[['id','帳號編號'],['roleZh','角色'],['name','名稱'],['ema
 var SESS_COLS=[['hash','雜湊'],['acct','帳號編號'],['exp','到期'],['made','建立']];
 var LOG_COLS=[['time','時間'],['acct','帳號編號'],['name','名稱'],['action','動作'],['target','對象'],['detail','內容']];
 var SET_COLS=[['key','項目'],['value','值'],['memo','說明']];
-var SET_MEMO={adminEmails:'站長的 Google 帳號 Email（多位用逗號分開）',recOpen:'推薦是否開放給聖徒（是／否）',minPool:'弟兄、姊妹各要累積幾位才開始推薦',minScore:'契合度至少幾分才推薦',cap:'每人最多同時有幾位推薦',weights:'計分比重（由網站的管理後台調整）',verseText:'首頁經節（恢復本原文）',verseRef:'首頁經節出處',googleClientId:'Google 登入用戶端 ID',lineChannelId:'LINE Login Channel ID'};
+var SET_MEMO={photoSheetId:'照片存放的試算表（系統自動填，請勿更動）',adminEmails:'站長的 Google 帳號 Email（多位用逗號分開）',recOpen:'推薦是否開放給聖徒（是／否）',minPool:'弟兄、姊妹各要累積幾位才開始推薦',minScore:'契合度至少幾分才推薦',cap:'每人最多同時有幾位推薦',weights:'計分比重（由網站的管理後台調整）',verseText:'首頁經節（恢復本原文）',verseRef:'首頁經節出處',googleClientId:'Google 登入用戶端 ID',lineChannelId:'LINE Login Channel ID'};
 var STATUS_ZH={open:'開放推薦中',talk:'交通中',pause:'暫停'},STATUS_EN={'開放推薦中':'open','交通中':'talk','暫停':'pause'};
 var ROLE_EN={'站長':'admin','父老':'elder','聖徒':'saint'};
 var _ss=null,_tbl={},_mem={};
+// 照片：縮小後的 JPEG 以文字分段存在另一份私人試算表（不佔資料庫的版面，也不需要額外的雲端硬碟權限）
+var PHOTO_FILE='適婚聖徒資料庫－照片（系統使用，請勿更動）',PHOTO_TAB='照片',PHOTO_CHUNK=45000,_ps=null;
+function photoSheet_(db,create){
+ if(_ps)return _ps;
+ var id=String(db.settings().photoSheetId||''),sh=null;
+ if(id==='same')sh=ss_().getSheetByName(PHOTO_TAB);
+ else if(id){try{sh=SpreadsheetApp.openById(id).getSheets()[0]}catch(e){sh=null}}
+ if(!sh&&create){
+  try{var f=SpreadsheetApp.create(PHOTO_FILE);sh=f.getSheets()[0];sh.setName(PHOTO_TAB);db.saveSettings({photoSheetId:f.getId()})}
+  catch(e){sh=ss_().getSheetByName(PHOTO_TAB)||ss_().insertSheet(PHOTO_TAB);sh.hideSheet();db.saveSettings({photoSheetId:'same'})}
+  if(sh.getLastRow()<1)sh.getRange(1,1,1,5).setValues([['照片編號','聖徒編號','第幾段','內容','時間']]);
+ }
+ return _ps=sh||null;
+}
+function photoRows_(sh,col,val){   // 找出某張照片（col=0）或某位聖徒（col=1）的列號
+ var n=sh.getLastRow(),out=[],i;if(n<2)return out;
+ var v=sh.getRange(2,1,n-1,2).getValues();
+ for(i=0;i<v.length;i++)if(String(v[i][col])===val)out.push({row:i+2,pid:String(v[i][0])});
+ return out;
+}
+function photoDrop_(sh,rows){   // 由下往上刪，連續的列一次刪掉
+ var i=rows.length-1,j;while(i>=0){j=i;while(j>0&&rows[j-1].row===rows[j].row-1)j--;sh.deleteRows(rows[j].row,i-j+1);i=j-1}
+}
 function ss_(){return _ss||(_ss=SpreadsheetApp.getActiveSpreadsheet())}
-function resetCache_(){_tbl={};_mem={}}
+function resetCache_(){_tbl={};_mem={};_ps=null}
 function load_(name,cols){
  if(_tbl[name])return _tbl[name];
  var sh=ss_().getSheetByName(name);if(!sh)throw coreErr('SETUP','找不到「'+name+'」分頁，請先執行 setup');
@@ -446,7 +499,7 @@ function drop_(name,cols,list,obj){   // 刪掉一列，並把後面各列的列
 function toSaint_(r){
  var o={_row:r._row};
  SAINT_COLS.forEach(function(c){var k=c[0],v=r[k];
-  if(MULTI.indexOf(k)>=0||k==='skip')v=v?String(v).split('、').filter(Boolean):[];
+  if(MULTI.indexOf(k)>=0||k==='skip'||k==='photos')v=v?String(v).split('、').filter(Boolean):[];
   else if(NUMS.indexOf(k)>=0)v=(v!==''&&!isNaN(Number(v)))?Number(v):v;
   o[k]=v});
  o.status=STATUS_EN[r.statusZh]||'open';delete o.statusZh;
@@ -477,6 +530,15 @@ function sheetDb_(){
   sessions:function(){return get('T',SHEETS.T,SESS_COLS,sess)},
   addSession:function(o){db.sessions().push(o);put_(SHEETS.T,SESS_COLS,o)},
   deleteSession:function(h){var l=db.sessions(),i=byIdx(l,'hash',h);if(i>=0)drop_(SHEETS.T,SESS_COLS,l,l[i])},
+  savePhoto:function(pid,sid,data){var sh=photoSheet_(db,true),rows=[],i,k=0,t=gasEnv.stamp(),last=sh.getLastRow();
+   for(i=0;i<data.length;i+=PHOTO_CHUNK)rows.push([pid,sid,++k,'~'+data.substr(i,PHOTO_CHUNK),t]);   // 前面加 ~，免得試算表把內容當成公式
+   if(last+rows.length>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),rows.length+200);
+   sh.getRange(last+1,1,rows.length,5).setValues(rows)},
+  photosOf:function(sid){var sh=photoSheet_(db,false);if(!sh)return [];var rows=photoRows_(sh,1,sid),g={},order=[];
+   rows.forEach(function(r){if(!g[r.pid]){g[r.pid]=[];order.push(r.pid)}g[r.pid].push(r.row)});
+   return order.map(function(p){var a=g[p][0],b=g[p][g[p].length-1],s='';sh.getRange(a,1,b-a+1,4).getValues().forEach(function(r){if(String(r[0])===p)s+=String(r[3]).slice(1)});return {pid:p,data:s}})},
+  deletePhoto:function(pid){var sh=photoSheet_(db,false);if(sh)photoDrop_(sh,photoRows_(sh,0,pid))},
+  deletePhotosOf:function(sid){var sh=photoSheet_(db,false);if(sh)photoDrop_(sh,photoRows_(sh,1,sid))},
   addLog:function(o){if(_mem.L)_mem.L.push(o);put_(SHEETS.L,LOG_COLS,o)},
   logs:function(n){var l=get('L',SHEETS.L,LOG_COLS);return l.slice(-n).reverse()},
   settings:function(){var o={};get('C',SHEETS.C,SET_COLS).forEach(function(r){if(r.key)o[r.key]=r.value});return o},
