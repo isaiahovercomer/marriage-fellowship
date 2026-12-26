@@ -137,4 +137,197 @@ let tgt2;
  const lgs=JSON.stringify(c3({action:'adminAll',session:ad.session}).logs);ok(/調整公開範圍/.test(lgs)&&/匯出整個資料庫/.test(lgs)&&/匯出個人資料/.test(lgs),'manager actions appear in the owner log');
  ok(c3({action:'adminSaveAccount',session:ad.session,id:mg.user.id,role:'saint'}).ok&&c3({action:'adminAll',session:mg.session}).error==='FORBIDDEN','owner can take the manager role away');
 }
+// 7 v0.5.0 雙向綁定合併：Google→LINE、LINE→Google、雙邊聖徒資料合併、權限取高、次數相加、合併後 adminUserLogs 含舊帳號紀錄
+{
+ const db4=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ const c4=q=>JSON.parse(JSON.stringify(h(db4,env,q)));
+ const lg=(p,who,sess)=>c4(Object.assign({action:'login',provider:p,token:JSON.stringify(who)},sess?{session:sess}:{}));
+ const J=k=>'data:image/jpeg;base64,'+String(k).repeat(1200);
+ const ad=lg('google',{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com'});
+ // 7a Google→LINE：兩邊都有聖徒資料、照片合併上限 3 張、空欄補齊、多選聯集、角色取高、次數相加
+ const g1=lg('google',{sub:'m-g1',name:'合併弟兄G',email:'mg1@example.com'});
+ const l1=lg('line',{sub:'m-l1',name:'合併弟兄L'});
+ ok(c4({action:'adminSaveAccount',session:ad.session,id:l1.user.id,role:'elder',elder:'王恩典'}).ok,'promote l1 to elder');
+ const sg1=c4({action:'saveMyProfile',session:g1.session,data:{name:'合併弟兄',gender:'弟兄',birth:'1994/05/01',city:'台北市',meetings:['主日聚會'],skills:['音樂'],consent:false,note:'主備註'}});
+ const sl1=c4({action:'saveMyProfile',session:l1.session,data:{name:'舊名不蓋',gender:'弟兄',city:'台中市',edu:'碩士',school:'台大',meetings:['主日聚會','禱告聚會'],skills:['攝影'],consent:true,eAgree:true}});
+ ok(sg1.ok&&sl1.ok,'both sides saved saint profiles');
+ // 兩邊各有 2 張照片，合併後上限 3 張
+ const pg1=c4({action:'addMyPhoto',session:g1.session,data:J('A')}),pg2=c4({action:'addMyPhoto',session:g1.session,data:J('B')});
+ const pl1=c4({action:'addMyPhoto',session:l1.session,data:J('C')}),pl2=c4({action:'addMyPhoto',session:l1.session,data:J('D')});
+ ok(pg1.ok&&pg2.ok&&pl1.ok&&pl2.ok,'photos added on both sides');
+ // 在兩個帳號各自留下 trackEvent 與較早/較晚時間
+ ok(c4({action:'trackEvent',session:g1.session,event:'doc_view',target:'yp-1'}).ok,'g1 trackEvent');
+ ok(c4({action:'trackEvent',session:l1.session,event:'testimony_view',target:'t-1'}).ok,'l1 trackEvent');
+ ok(c4({action:'trackEvent',session:l1.session,event:'video_view',target:'v-1'}).ok,'l1 trackEvent 2');
+ const accG1Before=db4.accounts().find(x=>x.id===g1.user.id);
+ const accL1Before=db4.accounts().find(x=>x.id===l1.user.id);
+ accG1Before.first='2026/12/10 08:00';accL1Before.first='2026/12/01 09:00';
+ accG1Before.lastAct='2026/12/20 10:00';accL1Before.lastAct='2026/12/25 18:00';
+ const expectedCount=accG1Before.count+accL1Before.count+1;
+ const expectedActCount=accG1Before.actCount+accL1Before.actCount;
+ const acctCountBefore=db4.accounts().length;
+ const saintCountBefore=db4.saints().length;
+ // 執行 Google→LINE 雙向綁定合併
+ const mGL=lg('line',{sub:'m-l1',name:'合併弟兄L'},g1.session);
+ ok(mGL.ok&&mGL.merged===true&&mGL.mergedFrom===l1.user.id,'Google->LINE merged');
+ ok(mGL.user.id===g1.user.id&&mGL.user.hasGoogle&&mGL.user.hasLine,'kept primary id with both providers');
+ ok(mGL.user.role==='elder'&&mGL.user.elder==='王恩典','role promoted to higher privilege (elder)');
+ ok(db4.accounts().length===acctCountBefore-1&&!db4.accounts().some(x=>x.id===l1.user.id),'secondary account deleted (1 person = 1 row)');
+ ok(db4.saints().length===saintCountBefore-1&&!db4.saints().some(x=>x.id===sl1.saint.id),'secondary saint deleted');
+ ok(db4.photosOf(sl1.saint.id).length===0,'secondary saint photos deleted');
+ const mergedAcc=db4.accounts().find(x=>x.id===g1.user.id);
+ ok(mergedAcc.count===expectedCount,'login count summed (+1 for current login)');
+ ok(mergedAcc.actCount===expectedActCount,'actCount summed');
+ ok(mergedAcc.first==='2026/12/01 09:00'&&mergedAcc.lastAct==='2026/12/25 18:00','first takes earlier, lastAct takes later');
+ ok(mergedAcc.mergedFrom.split(',').indexOf(l1.user.id)>=0,'mergedFrom records old account id');
+ const mergedSaint=db4.saints().find(x=>x.id===sg1.saint.id);
+ ok(mergedSaint.name==='合併弟兄'&&mergedSaint.city==='台北市','primary non-empty fields preserved');
+ ok(mergedSaint.edu==='碩士'&&mergedSaint.school==='台大','empty fields filled from secondary');
+ ok(mergedSaint.meetings.length===2&&mergedSaint.meetings.indexOf('主日聚會')>=0&&mergedSaint.meetings.indexOf('禱告聚會')>=0,'multi-select unioned (meetings)');
+ ok(mergedSaint.skills.length===2&&mergedSaint.skills.indexOf('音樂')>=0&&mergedSaint.skills.indexOf('攝影')>=0,'multi-select unioned (skills)');
+ ok(mergedSaint.consent===true&&mergedSaint.eAgree===true,'check fields ORed');
+ ok(mergedSaint.photos.length===3&&db4.photosOf(mergedSaint.id).length===3,'photos merged and capped at 3');
+ const pRead=c4({action:'photos',session:mGL.session,id:mergedSaint.id});
+ ok(pRead.ok&&pRead.photos.length===3&&pRead.photos[0].data===J('A')&&pRead.photos[1].data===J('B')&&pRead.photos[2].data===J('C'),'merged photos readable intact');
+ // 舊帳號的 session 已失效
+ ok(c4({action:'me',session:l1.session}).error==='SESSION_EXPIRED','secondary account session dropped');
+ // adminAccounts 顯示 1 人＝1 列
+ const aaGL=c4({action:'adminAccounts',session:ad.session,q:'mg1@example.com'});
+ ok(aaGL.ok&&aaGL.total===1&&aaGL.items[0].id===g1.user.id&&aaGL.items[0].hasGoogle&&aaGL.items[0].hasLine,'adminAccounts shows 1 person = 1 row');
+ // 合併後 adminUserLogs 包含舊帳號（mergedFrom）紀錄
+ const ulogs=c4({action:'adminUserLogs',session:ad.session,id:g1.user.id,limit:100});
+ ok(ulogs.ok&&ulogs.ids.indexOf(g1.user.id)>=0&&ulogs.ids.indexOf(l1.user.id)>=0,'adminUserLogs ids include mergedFrom');
+ ok(ulogs.items.some(x=>x.acct===g1.user.id&&x.action==='閱讀信息'),'adminUserLogs has primary logs');
+ ok(ulogs.items.some(x=>x.acct===l1.user.id&&x.action==='瀏覽見證')&&ulogs.items.some(x=>x.acct===l1.user.id&&x.action==='觀看影音'),'adminUserLogs includes old mergedFrom logs');
+
+ // 7b LINE→Google 雙向綁定合併（且 Google 側為 manager 較高權限、僅 Google 側有聖徒資料）
+ const l2=lg('line',{sub:'m-l2',name:'姊妹L2'});
+ const g2=lg('google',{sub:'m-g2',name:'姊妹G2',email:'mg2@example.com'});
+ ok(c4({action:'adminSaveAccount',session:ad.session,id:g2.user.id,role:'manager'}).ok,'promote g2 to manager');
+ const sg2=c4({action:'saveMyProfile',session:g2.session,data:{name:'姊妹二',gender:'姊妹',birth:'1996/03/03'}});
+ ok(sg2.ok,'g2 created saint');
+ ok(c4({action:'trackEvent',session:g2.session,event:'search',target:'台北'}).ok,'g2 tracked search');
+ const mLG=lg('google',{sub:'m-g2',name:'姊妹G2',email:'mg2@example.com'},l2.session);
+ ok(mLG.ok&&mLG.merged===true&&mLG.mergedFrom===g2.user.id,'LINE->Google merged');
+ ok(mLG.user.id===l2.user.id&&mLG.user.hasGoogle&&mLG.user.hasLine&&mLG.user.role==='manager'&&mLG.user.email==='mg2@example.com','LINE->Google kept primary id, elevated role to manager, carried email');
+ ok(mLG.user.saintId===sg2.saint.id&&db4.saints().find(x=>x.id===sg2.saint.id).acct===l2.user.id,'LINE->Google adopted secondary saint');
+ ok(!db4.accounts().some(x=>x.id===g2.user.id),'g2 account deleted after LINE->Google merge');
+ const ulogs2=c4({action:'adminUserLogs',session:ad.session,id:l2.user.id,limit:100});
+ ok(ulogs2.ok&&ulogs2.items.some(x=>x.acct===g2.user.id&&x.action==='搜尋資料'),'LINE->Google adminUserLogs includes old Google account logs');
+}
+// 8 v0.5.0 停權與復權：立即 ACCOUNT_REVOKED、禁再登入、禁另一帳號綁定繞過、禁停權自己與 isaiah.overcomer@gmail.com、復權後可登入
+{
+ const db5=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ const c5=q=>JSON.parse(JSON.stringify(h(db5,env,q)));
+ const lg=(p,who,sess)=>c5(Object.assign({action:'login',provider:p,token:JSON.stringify(who)},sess?{session:sess}:{}));
+ const ad=lg('google',{sub:'d-admin',name:'示範站長',email:'demo-admin@example.com'});
+ const owner=lg('google',{sub:'g-owner',name:'擁有者',email:'isaiah.overcomer@gmail.com'});
+ const u1=lg('google',{sub:'g-rev1',name:'待停權人',email:'rev1@example.com'});
+ const u2=lg('line',{sub:'l-active',name:'另一帳號'});
+ // 非站長不能停權或復權
+ ok(c5({action:'adminRevokeAccount',session:u2.session,id:u1.user.id,reason:'x'}).error==='FORBIDDEN','non-admin cannot revoke');
+ ok(c5({action:'adminRestoreAccount',session:u2.session,id:u1.user.id}).error==='FORBIDDEN','non-admin cannot restore');
+ // 禁止停權自己與 isaiah.overcomer@gmail.com
+ ok(c5({action:'adminRevokeAccount',session:ad.session,id:ad.user.id,reason:'self'}).error==='INVALID','cannot revoke self');
+ ok(c5({action:'adminRevokeAccount',session:ad.session,id:owner.user.id,reason:'try owner'}).error==='INVALID','cannot revoke isaiah.overcomer@gmail.com');
+ const aaOwner=c5({action:'adminAccounts',session:ad.session,q:'isaiah.overcomer@gmail.com'});
+ ok(aaOwner.ok&&aaOwner.items[0].protectedOwner===true,'owner marked protectedOwner in adminAccounts');
+ // 停權 u1
+ const rv=c5({action:'adminRevokeAccount',session:ad.session,id:u1.user.id,reason:'測試停權'});
+ ok(rv.ok&&rv.account.revoked===true&&rv.account.revokedReason==='測試停權','revoke succeeded');
+ // 停權後所有 API 立即回 ACCOUNT_REVOKED
+ for(const act of ['me','myProfile','myRecs','trackEvent','saveMyProfile']){
+  ok(c5({action:act,session:u1.session,event:'page_view',data:{name:'X'}}).error==='ACCOUNT_REVOKED','revoked api blocked: '+act);
+ }
+ // 停權帳號無法再登入
+ ok(lg('google',{sub:'g-rev1',name:'待停權人',email:'rev1@example.com'}).error==='ACCOUNT_REVOKED','revoked account cannot re-login');
+ // 停權帳號無法被另一帳號綁定繞過
+ const bypass=lg('google',{sub:'g-rev1',name:'待停權人',email:'rev1@example.com'},u2.session);
+ ok(bypass.error==='ACCOUNT_REVOKED','revoked account cannot be bypassed via binding from another account');
+ ok(db5.accounts().some(x=>x.id===u1.user.id&&x.revoked===true)&&!db5.accounts().find(x=>x.id===u2.user.id).googleSub,'accounts remain unmerged after blocked bind');
+ // 復權後可重新登入並正常使用
+ const rs=c5({action:'adminRestoreAccount',session:ad.session,id:u1.user.id});
+ ok(rs.ok&&rs.account.revoked===false&&rs.account.revokedReason==='','restore succeeded');
+ const relog=lg('google',{sub:'g-rev1',name:'待停權人',email:'rev1@example.com'});
+ ok(relog.ok&&relog.user.id===u1.user.id,'restored account can login again');
+ ok(c5({action:'me',session:relog.session}).ok,'restored account can call APIs');
+}
+// 9 v0.5.0 trackEvent 白名單驗證、非法 event 拒絕、actCount 與 lastAct 更新
+{
+ const db6=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ let stampVal='2026/12/26 10:00';
+ const env6=Object.assign({},env,{stamp:()=>stampVal});
+ const c6=q=>JSON.parse(JSON.stringify(h(db6,env6,q)));
+ const u=c6({action:'login',provider:'line',token:JSON.stringify({sub:'tr-1',name:'追蹤者'})});
+ ok(db6.accounts().find(x=>x.id===u.user.id).actCount===0,'initial actCount is 0');
+ // 合法白名單事件全部通過並遞增 actCount 與更新 lastAct
+ const validEvents=['page_view','profile_view','doc_view','testimony_view','video_view','search'];
+ validEvents.forEach((ev,idx)=>{
+  stampVal='2026/12/26 10:0'+(idx+1);
+  const r=c6({action:'trackEvent',session:u.session,event:ev,target:'T'+idx,detail:'D'+idx});
+  ok(r.ok,'trackEvent accepts '+ev);
+ });
+ const accAfterValid=db6.accounts().find(x=>x.id===u.user.id);
+ ok(accAfterValid.actCount===validEvents.length&&accAfterValid.lastAct==='2026/12/26 10:06','actCount and lastAct updated');
+ // 非法事件全部拒絕且不增加 actCount
+ for(const bad of ['','hack','__proto__','toString','admin_login']){
+  ok(c6({action:'trackEvent',session:u.session,event:bad}).error==='INVALID','trackEvent rejects '+bad);
+ }
+ ok(db6.accounts().find(x=>x.id===u.user.id).actCount===validEvents.length,'invalid events do not increment actCount');
+}
+// 10 v0.5.0 無 500 筆上限分頁：550+ 帳號與 600+ 紀錄，驗證 adminAccounts / adminLogs / adminUserLogs 分頁完整讀回
+{
+ const db7=vm.runInContext('memDb(demoSeed())',ctx),h=vm.runInContext('handle',ctx);
+ const c7=q=>JSON.parse(JSON.stringify(h(db7,env,q)));
+ const ad=c7({action:'login',provider:'google',token:JSON.stringify({sub:'d-admin',name:'示範站長',email:'demo-admin@example.com'})});
+ const sa=c7({action:'login',provider:'line',token:JSON.stringify({sub:'d-saint',name:'方以安'})});
+ // 非站長不能呼叫分頁管理 API
+ for(const act of ['adminAccounts','adminLogs','adminUserLogs'])ok(c7({action:act,session:sa.session,id:'A003'}).error==='FORBIDDEN','non-admin blocked from '+act);
+ // 建立 560 筆額外帳號（總數 > 550）
+ for(let i=1;i<=560;i++){
+  db7.saveAccount({id:'AX'+String(i).padStart(4,'0'),role:'saint',name:'大量帳號'+i,email:'u'+i+'@example.com',googleSub:'gsub-'+i,lineSub:i%2===0?'lsub-'+i:'',picture:'',first:'2026/12/01 00:00',last:'2026/12/26 00:00',count:1,saintId:'',elder:'',note:'',revoked:i%50===0,actCount:i%5,lastAct:'2026/12/26 01:00',mergedFrom:''});
+ }
+ // 建立 620 筆紀錄（其中 610 筆屬於 AX0001，驗證 adminLogs 與 adminUserLogs 都超過 500 筆）
+ for(let i=1;i<=620;i++){
+  db7.addLog({time:'2026/12/26 12:00',acct:i<=610?'AX0001':'AX0002',name:'大量帳號',action:'瀏覽頁面',target:'P'+i,detail:'序號 '+i});
+ }
+ // 分頁完整讀回 adminAccounts（超過 500 筆）
+ const accSeen=[];let off=0,totalAcc=0;
+ while(true){
+  const pg=c7({action:'adminAccounts',session:ad.session,offset:off,limit:100});
+  ok(pg.ok,'adminAccounts page ok at '+off);
+  totalAcc=pg.total;
+  pg.items.forEach(x=>accSeen.push(x.id));
+  if(!pg.hasMore)break;
+  off+=100;
+ }
+ ok(totalAcc>=560&&accSeen.length===totalAcc&&accSeen.indexOf('AX0560')>=0,'adminAccounts paginates all '+totalAcc+' accounts beyond 500');
+ // 分頁完整讀回 adminLogs（超過 500 筆）
+ const logSeen=[];off=0;let totalLog=0;
+ while(true){
+  const pg=c7({action:'adminLogs',session:ad.session,offset:off,limit:100});
+  ok(pg.ok,'adminLogs page ok at '+off);
+  totalLog=pg.total;
+  pg.items.forEach(x=>logSeen.push(x.target));
+  if(!pg.hasMore)break;
+  off+=100;
+ }
+ ok(totalLog>=620&&logSeen.length===totalLog&&logSeen.indexOf('P1')>=0&&logSeen.indexOf('P620')>=0,'adminLogs paginates all '+totalLog+' logs beyond 500');
+ // 分頁完整讀回 adminUserLogs（單一使用者超過 500 筆）
+ const ulogSeen=[];off=0;let totalULog=0;
+ while(true){
+  const pg=c7({action:'adminUserLogs',session:ad.session,id:'AX0001',offset:off,limit:100});
+  ok(pg.ok,'adminUserLogs page ok at '+off);
+  totalULog=pg.total;
+  pg.items.forEach(x=>ulogSeen.push(x.target));
+  if(!pg.hasMore)break;
+  off+=100;
+ }
+ ok(totalULog===610&&ulogSeen.length===610&&ulogSeen.indexOf('P1')>=0&&ulogSeen.indexOf('P610')>=0,'adminUserLogs paginates all '+totalULog+' user logs beyond 500');
+ // logAction 篩選正常運作（不會被 RPC action 覆蓋）
+ const fltLog=c7({action:'adminLogs',session:ad.session,logAction:'瀏覽頁面',limit:10});
+ ok(fltLog.ok&&fltLog.total===620&&fltLog.items.every(x=>x.action==='瀏覽頁面'),'adminLogs logAction filter works');
+ const fltULog=c7({action:'adminUserLogs',session:ad.session,id:'AX0001',logAction:'瀏覽頁面',limit:10});
+ ok(fltULog.ok&&fltULog.total===610&&fltULog.items.every(x=>x.action==='瀏覽頁面'),'adminUserLogs logAction filter works');
+}
 console.log('server tests passed:',n);

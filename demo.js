@@ -24,11 +24,11 @@ function demoSeed(){
   mk('潘謙','弟兄','1999-06-06',3,{district:'30',saved:'2013',edu:'大學',job:'科技業',pers:'內向',height:173,weight:63,life:['有服事','正常聚會'],serving:['影音','大專'],train:['特會','PSRP','青年短期訓練'],asp:['一生愛主事奉主','服事青年人','跟上一年七次特會'],skills:['程式設計','吉他'],hobbies:['音樂','電影影集'],older:1,younger:4}),
   mk('柯以諾','弟兄','1993-02-22',2,{district:'21',saved:'2005',edu:'研究所',job:'教育',jobTitle:'高中教師',pers:'外向',height:176,weight:71,life:['有服事','正常聚會'],serving:['青少年','司琴／詩歌'],train:['特會','全時間訓練'],asp:['一生愛主事奉主','打開家服事','服事青年人','服事兒童','跟上一年七次特會'],skills:['鋼琴／司琴','英語'],hobbies:['音樂','閱讀','旅行'],settle:'台中市',older:2,younger:6,plus:['會司琴或樂器']})];
  return {saints:S,elders:E,
-  accounts:[{id:'A001',role:'admin',name:'示範站長',email:'demo-admin@example.com',googleSub:'d-admin',lineSub:'',picture:'',first:'2026/12/01 08:00',last:'2026/12/24 09:00',count:12,saintId:'',elder:'',note:''},
-   {id:'A002',role:'elder',name:'王恩典',email:'',googleSub:'',lineSub:'d-elder',picture:'',first:'2026/12/02 20:10',last:'2026/12/23 21:30',count:5,saintId:'',elder:'王恩典',note:''},
-   {id:'A003',role:'saint',name:'方以安',email:'',googleSub:'',lineSub:'d-saint',picture:'',first:'2026/12/05 22:00',last:'2026/12/22 22:40',count:7,saintId:'S001',elder:'',note:''},
-   {id:'A005',role:'manager',name:'示範管理者',email:'demo-manager@example.com',googleSub:'d-manager',lineSub:'',picture:'',first:'2026/12/20 10:00',last:'2026/12/24 08:00',count:3,saintId:'',elder:'',note:''},
-   {id:'A004',role:'saint',name:'小羊',email:'',googleSub:'',lineSub:'d-new',picture:'',first:'2026/12/23 19:05',last:'2026/12/23 19:05',count:1,saintId:'',elder:'',note:''}],
+  accounts:[{id:'A001',role:'admin',name:'示範站長',email:'demo-admin@example.com',googleSub:'d-admin',lineSub:'',picture:'',first:'2026/12/01 08:00',last:'2026/12/24 09:00',count:12,saintId:'',elder:'',note:'',revoked:false,actCount:30,lastAct:'2026/12/24 09:05',mergedFrom:''},
+   {id:'A002',role:'elder',name:'王恩典',email:'',googleSub:'',lineSub:'d-elder',picture:'',first:'2026/12/02 20:10',last:'2026/12/23 21:30',count:5,saintId:'',elder:'王恩典',note:'',revoked:false,actCount:14,lastAct:'2026/12/23 21:40',mergedFrom:''},
+   {id:'A003',role:'saint',name:'方以安',email:'',googleSub:'',lineSub:'d-saint',picture:'',first:'2026/12/05 22:00',last:'2026/12/22 22:40',count:7,saintId:'S001',elder:'',note:'',revoked:false,actCount:18,lastAct:'2026/12/22 22:45',mergedFrom:''},
+   {id:'A005',role:'manager',name:'示範管理者',email:'demo-manager@example.com',googleSub:'d-manager',lineSub:'',picture:'',first:'2026/12/20 10:00',last:'2026/12/24 08:00',count:3,saintId:'',elder:'',note:'',revoked:false,actCount:6,lastAct:'2026/12/24 08:10',mergedFrom:''},
+   {id:'A004',role:'saint',name:'小羊',email:'',googleSub:'',lineSub:'d-new',picture:'',first:'2026/12/23 19:05',last:'2026/12/23 19:05',count:1,saintId:'',elder:'',note:'',revoked:false,actCount:2,lastAct:'2026/12/23 19:10',mergedFrom:''}],
   sessions:[],
   logs:[{time:'2026/12/23 21:30',acct:'A002',name:'王恩典',action:'登入',target:'',detail:'LINE'},{time:'2026/12/22 22:41',acct:'A003',name:'方以安',action:'修改自己的資料',target:'S001',detail:'其他條件'},{time:'2026/12/20 20:00',acct:'A001',name:'示範站長',action:'修改設定',target:'',detail:'推薦開關'}],
   settings:{adminEmails:'demo-admin@example.com',recOpen:'是',verseText:'',verseRef:''}};

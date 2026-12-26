@@ -6,7 +6,7 @@ var SHEETS={S:'適婚聖徒',E:'服事父老',A:'帳號',T:'登入',L:'紀錄',C
 // 「適婚聖徒」分頁：程式代號 ↔ 試算表標題（標題改了要一起改這裏）
 var SAINT_COLS=[["id", "編號"], ["statusZh", "狀態"], ["src", "資料來源"], ["ts", "原填表時間"], ["name", "姓名"], ["gender", "弟兄或姊妹"], ["birth", "出生年月日"], ["origin", "籍貫／國籍"], ["phone", "手機"], ["lineId", "LINE ID"], ["city", "現居縣市"], ["marital", "婚姻狀況"], ["saved", "受浸年月日"], ["church", "所在召會"], ["district", "大區"], ["group", "小區"], ["life", "召會生活情形"], ["meetings", "固定參加的聚會"], ["serving", "配搭服事"], ["train", "參加過的特會、成全、訓練"], ["lifeNote", "召會生活與配搭服事情形"], ["asp", "心願"], ["ft", "全時間服事的心願"], ["aspNote", "向主心願"], ["edu", "最高學歷"], ["school", "學校與科系"], ["job", "職業類別"], ["jobTitle", "工作內容／職稱"], ["skills", "專長"], ["skillsNote", "其他專長"], ["hobbies", "興趣"], ["hobbiesNote", "其他興趣"], ["pers", "個性"], ["persNote", "個性自述"], ["height", "身高（公分）"], ["weight", "體重（公斤）"], ["health", "個人或家族遺傳疾病"], ["healthNote", "健康補充說明"], ["photos", "照片"], ["family", "家庭成員"], ["pSaved", "父母是否得救"], ["fSaved", "其他家人得救情形"], ["fAtt", "家人對信主的態度"], ["fAttNote", "態度補充說明"], ["pCity", "父母居住縣市"], ["pJob", "父母的工作"], ["living", "若成家，居住的考量"], ["settle", "希望成家的地點"], ["open", "若成家，希望的配搭服事方式"], ["kids", "對生養兒女的想法"], ["homeHope", "對家的期許和盼望"], ["older", "對方最多比我大幾歲"], ["younger", "對方最多比我小幾歲"], ["hRule", "對方身高"], ["hMin", "身高最低"], ["hMax", "身高最高"], ["eduMin", "對方學歷"], ["must", "條件"], ["plus", "更好的條件"], ["no", "不能接受"], ["prefNote", "其他條件"], ["eName", "父老姓名"], ["ePhone", "父老電話"], ["eLine", "父老 LINE ID"], ["e2Name", "第二位服事者"], ["e2Phone", "第二位服事者電話"], ["filler", "填表人"], ["elderRaw", "信任的婚姻服事者（原填寫）"], ["note", "服事者備註（迫切度、補充說明）"], ["flag", "需確認事項"], ["verified", "父老確認"], ["acct", "綁定帳號"], ["updated", "最後更新"], ["photoShare", "照片給誰看"], ["eAgree", "父老同意擔任窗口"], ["consentAt", "同意時間"], ["skip", "先不考慮的編號"]];
 var ELDER_COLS=[['name','姓名'],['title','稱呼'],['phone','手機'],['line','LINE ID'],['hall','會所'],['note','備註']];
-var ACCT_COLS=[['id','帳號編號'],['roleZh','角色'],['name','名稱'],['email','Email'],['googleSub','Google 識別碼'],['lineSub','LINE 識別碼'],['picture','頭像'],['first','首次登入'],['last','最近登入'],['count','登入次數'],['saintId','對應聖徒編號'],['elder','對應父老'],['note','備註']];
+var ACCT_COLS=[['id','帳號編號'],['roleZh','角色'],['name','名稱'],['email','Email'],['googleSub','Google 識別碼'],['lineSub','LINE 識別碼'],['picture','頭像'],['first','首次登入'],['last','最近登入'],['count','登入次數'],['saintId','對應聖徒編號'],['elder','對應父老'],['note','備註'],['revoked','停權'],['revokedAt','停權時間'],['revokedBy','停權操作者'],['revokedReason','停權原因'],['actCount','使用次數'],['lastAct','最近活動'],['mergedFrom','合併來源']];
 var SESS_COLS=[['hash','雜湊'],['acct','帳號編號'],['exp','到期'],['made','建立']];
 var LOG_COLS=[['time','時間'],['acct','帳號編號'],['name','名稱'],['action','動作'],['target','對象'],['detail','內容']];
 var SET_COLS=[['key','項目'],['value','值'],['memo','說明']];
@@ -47,10 +47,16 @@ function load_(name,cols){
  for(r=1;r<v.length;r++){if(v[r].join('')==='')continue;var o={_row:r+1};cols.forEach(function(c){o[c[0]]=map[c[0]]>=0?v[r][map[c[0]]]:''});rows.push(o)}
  return _tbl[name]={sh:sh,head:head,map:map,rows:rows,last:Math.max(1,v.length)};
 }
+var FORMULA_KEYS=['note','detail','revokedReason','target'];
+function safeCell_(k,v){   // 避免試算表把內容當成公式：這幾欄開頭是 = + - @ 又不是純數字時，前面補一個空格（儲存格也已設成純文字）
+ v=v==null?'':String(v);
+ if(FORMULA_KEYS.indexOf(k)>=0&&/^[=+\-@]/.test(v)&&isNaN(Number(v)))v=' '+v;
+ return v;
+}
 function put_(name,cols,o){
  var t=load_(name,cols),n=t.head.length,row=[],i;
  if(o._row)row=t.sh.getRange(o._row,1,1,n).getDisplayValues()[0];else for(i=0;i<n;i++)row.push('');
- cols.forEach(function(c){var j=t.map[c[0]];if(j>=0)row[j]=o[c[0]]==null?'':String(o[c[0]])});
+ cols.forEach(function(c){var j=t.map[c[0]];if(j>=0)row[j]=c[0]==='revoked'?(o.revoked?'是':''):safeCell_(c[0],o[c[0]])});
  if(!o._row){o._row=t.last+1;t.last++;if(o._row>t.sh.getMaxRows())t.sh.insertRowsAfter(t.sh.getMaxRows(),50)}
  t.sh.getRange(o._row,1,1,n).setNumberFormat('@').setValues([row]);
 }
@@ -77,7 +83,7 @@ function fromSaint_(o){
 }
 function sheetDb_(){
  var get=function(key,name,cols,conv){if(!_mem[key])_mem[key]=load_(name,cols).rows.map(conv||function(x){return x});return _mem[key]};
- var acct=function(r){r.role=ROLE_EN[r.roleZh]||'saint';r.count=parseInt(r.count,10)||0;return r};
+ var acct=function(r){r.role=ROLE_EN[r.roleZh]||'saint';r.count=parseInt(r.count,10)||0;r.revoked=r.revoked==='是';r.actCount=parseInt(r.actCount,10)||0;r.lastAct=r.lastAct||'';r.mergedFrom=r.mergedFrom||'';return r};
  var sess=function(r){r.exp=Number(r.exp)||0;return r};
  var byIdx=function(list,k,v){for(var i=0;i<list.length;i++)if(list[i][k]===v)return i;return -1};
  var db={
@@ -88,7 +94,7 @@ function sheetDb_(){
   saveElder:function(o,old){var l=db.elders(),i=byIdx(l,'name',old||o.name);if(i>=0){o._row=l[i]._row;l[i]=o}else l.push(o);put_(SHEETS.E,ELDER_COLS,o)},
   deleteElder:function(n){var l=db.elders(),i=byIdx(l,'name',n);if(i>=0)drop_(SHEETS.E,ELDER_COLS,l,l[i])},
   accounts:function(){return get('A',SHEETS.A,ACCT_COLS,acct)},
-  saveAccount:function(o){o.roleZh=ROLE_ZH[o.role]||'聖徒';var l=db.accounts();if(l.indexOf(o)<0){var i=byIdx(l,'id',o.id);if(i>=0){o._row=l[i]._row;l[i]=o}else l.push(o)}put_(SHEETS.A,ACCT_COLS,o)},
+  saveAccount:function(o){o.roleZh=ROLE_ZH[o.role]||'聖徒';o.revoked=!!o.revoked;var l=db.accounts();if(l.indexOf(o)<0){var i=byIdx(l,'id',o.id);if(i>=0){o._row=l[i]._row;l[i]=o}else l.push(o)}put_(SHEETS.A,ACCT_COLS,o)},
   deleteAccount:function(id){var l=db.accounts(),i=byIdx(l,'id',id);if(i>=0)drop_(SHEETS.A,ACCT_COLS,l,l[i])},
   sessions:function(){return get('T',SHEETS.T,SESS_COLS,sess)},
   addSession:function(o){db.sessions().push(o);put_(SHEETS.T,SESS_COLS,o)},
@@ -111,7 +117,7 @@ function sheetDb_(){
    if(email){try{f.addViewer(email)}catch(e){}}
    return f.getUrl()},
   addLog:function(o){if(_mem.L)_mem.L.push(o);put_(SHEETS.L,LOG_COLS,o)},
-  logs:function(n){var l=get('L',SHEETS.L,LOG_COLS);return l.slice(-n).reverse()},
+  logs:function(n){var l=get('L',SHEETS.L,LOG_COLS);return (!n||n<=0)?l.slice().reverse():l.slice(-n).reverse()},
   settings:function(){var o={};get('C',SHEETS.C,SET_COLS).forEach(function(r){if(r.key)o[r.key]=r.value});return o},
   saveSettings:function(p){var l=get('C',SHEETS.C,SET_COLS),k,i;for(k in p){i=byIdx(l,'key',k);if(i>=0){l[i].value=p[k];put_(SHEETS.C,SET_COLS,l[i])}else{var r={key:k,value:p[k],memo:SET_MEMO[k]||''};l.push(r);put_(SHEETS.C,SET_COLS,r)}}},
   nextId:function(p){var l=p==='S'?db.saints():db.accounts(),m=0;l.forEach(function(x){var n=parseInt(String(x.id).replace(/\D/g,''),10);if(n>m)m=n});return p+('00'+(m+1)).slice(-3)}
