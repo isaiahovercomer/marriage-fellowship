@@ -282,8 +282,8 @@ function elderView(s,vm){
  if(s.photoShare===PHOTO_OPEN&&s.photos&&s.photos.length)o.photos=s.photos;   // 本人選「開放給所有父老」才看得到照片
  return o;
 }
-function isAdminEmail(st,email){if(!email)return false;var e=String(email).toLowerCase();return String(st.adminEmails||'').toLowerCase().split(/[\s,;，、]+/).filter(Boolean).indexOf(e)>=0}
 var OWNER_EMAIL='isaiah.overcomer@gmail.com';
+function isAdminEmail(st,email){if(!email)return false;var e=String(email).toLowerCase();if(e===OWNER_EMAIL)return true;return String(st.adminEmails||'').toLowerCase().split(/[\s,;，、]+/).filter(Boolean).indexOf(e)>=0}
 function isProtectedOwner(st,a){var e=String((a&&a.email)||'').toLowerCase();return !!e&&(e===OWNER_EMAIL||isAdminEmail(st,e))}
 function dropSessions_(db,id){db.sessions().slice().forEach(function(s){if(s.acct===id)db.deleteSession(s.hash)})}
 function touchAct(db,env,a){a.actCount=(parseInt(a.actCount,10)||0)+1;a.lastAct=env.stamp();db.saveAccount(a)}
@@ -321,7 +321,7 @@ function mergeAccounts_(db,env,st,cur,a,key,idn){
  var rank={saint:0,elder:1,manager:2,admin:3},savedBoth=!!(cur.saintId&&a.saintId&&cur.saintId!==a.saintId),merged;
  if((rank[a.role]||0)>(rank[cur.role]||0))cur.role=a.role;
  cur.googleSub=cur.googleSub||a.googleSub;cur.lineSub=cur.lineSub||a.lineSub;cur[key]=idn.sub;
- cur.email=cur.email||a.email||'';cur.name=cur.name||a.name||'';cur.picture=cur.picture||a.picture||'';cur.elder=cur.elder||a.elder||'';
+ cur.email=(String(cur.email||'').toLowerCase()===OWNER_EMAIL||String(a.email||'').toLowerCase()===OWNER_EMAIL)?OWNER_EMAIL:(cur.email||a.email||'');cur.name=cur.name||a.name||'';cur.picture=cur.picture||a.picture||'';cur.elder=cur.elder||a.elder||'';
  if(isAdminEmail(st,cur.email))cur.role='admin';
  if(a.first&&(!cur.first||a.first<cur.first))cur.first=a.first;
  cur.count=(parseInt(cur.count,10)||0)+(parseInt(a.count,10)||0);
@@ -340,7 +340,8 @@ function auth_(db,env,session){
  if(!s||!(s.exp>env.now()))throw coreErr('SESSION_EXPIRED','登入已過期，請重新登入');
  var as=db.accounts(),a=null;for(i=0;i<as.length;i++)if(as[i].id===s.acct){a=as[i];break}
  if(!a)throw coreErr('SESSION_EXPIRED','找不到帳號，請重新登入');
- if(a.revoked)throw coreErr('ACCOUNT_REVOKED','這個帳號已被停權，無法使用，請聯絡站長');
+ if(a.revoked&&String(a.email||'').toLowerCase()!==OWNER_EMAIL)throw coreErr('ACCOUNT_REVOKED','這個帳號已被停權，無法使用，請聯絡站長');
+ if(String(a.email||'').toLowerCase()===OWNER_EMAIL&&a.role!=='admin')a.role='admin';
  return a;
 }
 function login_(db,env,q,st){
@@ -349,7 +350,7 @@ function login_(db,env,q,st){
  var key=g?'googleSub':'lineSub',as=db.accounts(),a=null,cur=null,now=env.now(),i,merged=false,mergedFrom='';
  for(i=0;i<as.length;i++)if(as[i][key]&&as[i][key]===idn.sub){a=as[i];break}
  if(q.session){try{cur=auth_(db,env,q.session)}catch(e){cur=null}}
- if(a&&a.revoked){dropSessions_(db,a.id);throw coreErr('ACCOUNT_REVOKED',cur?'這個帳號已被停權，無法綁定或登入，請聯絡站長':'這個帳號已被停權，無法使用，請聯絡站長')}
+ if(a&&a.revoked&&String(a.email||'').toLowerCase()!==OWNER_EMAIL){dropSessions_(db,a.id);throw coreErr('ACCOUNT_REVOKED',cur?'這個帳號已被停權，無法綁定或登入，請聯絡站長':'這個帳號已被停權，無法使用，請聯絡站長')}
  if(cur&&(!a||a.id!==cur.id)){   // 已登入時再登入另一種帳號＝綁定在同一個人身上
   if(a){mergeAccounts_(db,env,st,cur,a,key,idn);merged=true;mergedFrom=a.id}
   else cur[key]=idn.sub;
@@ -359,7 +360,7 @@ function login_(db,env,q,st){
  }
  if(!a){a={id:db.nextId('A'),role:'saint',name:idn.name||'',email:'',googleSub:'',lineSub:'',picture:'',first:env.stamp(),last:'',count:0,saintId:'',elder:'',note:'',revoked:false,actCount:0,lastAct:'',mergedFrom:''};a[key]=idn.sub}
  if(g&&idn.email)a.email=idn.email;
- if(g&&isAdminEmail(st,idn.email))a.role='admin';
+ if((g&&isAdminEmail(st,idn.email))||String(a.email||'').toLowerCase()===OWNER_EMAIL)a.role='admin';
  if(!a.name&&idn.name)a.name=idn.name;if(idn.picture)a.picture=idn.picture;
  a.last=env.stamp();a.count=(parseInt(a.count,10)||0)+1;db.saveAccount(a);
  var token=env.uuid()+env.uuid();
@@ -517,18 +518,20 @@ function route_(db,env,q){
  case 'adminSaveAccount':{need(A);var as=db.accounts(),ac=null,i;for(i=0;i<as.length;i++)if(as[i].id===String(q.id)){ac=as[i];break}
   if(!ac)throw coreErr('NOT_FOUND','找不到這個帳號');
   if(ac.id===me.id&&q.role&&q.role!=='admin')throw coreErr('INVALID','不能把自己的站長身分拿掉');
+  if(q.role&&q.role!=='admin'&&String(ac.email||'').toLowerCase()===OWNER_EMAIL)throw coreErr('INVALID','這是站長（擁有者）帳號，不能降級');
   var chg=[];
   if(['admin','manager','elder','saint'].indexOf(q.role)>=0&&q.role!==ac.role){chg.push('角色改為'+ROLE_ZH[q.role]);ac.role=q.role}
   if('saintId' in q&&String(q.saintId||'')!==(ac.saintId||'')){ac.saintId=String(q.saintId||'');chg.push('對應聖徒 '+(ac.saintId||'（無）'));if(ac.saintId){var ls=findSaint(ac.saintId);if(ls){ls.acct=ac.id;db.saveSaint(ls)}}}
   if('elder' in q&&String(q.elder||'')!==(ac.elder||'')){ac.elder=String(q.elder||'');chg.push('對應父老 '+(ac.elder||'（無）'))}
   if('note' in q)ac.note=String(q.note||'').slice(0,500);
   db.saveAccount(ac);log('修改帳號',ac.id+' '+ac.name,chg.join('、'));return {ok:true,accounts:db.accounts()}}
- case 'adminDeleteAccount':{need(A);if(String(q.id)===me.id)throw coreErr('INVALID','不能刪除自己的帳號');db.deleteAccount(String(q.id));db.sessions().forEach(function(s){if(s.acct===String(q.id))db.deleteSession(s.hash)});log('刪除帳號',String(q.id));return {ok:true,accounts:db.accounts()}}
+ case 'adminDeleteAccount':{need(A);if(String(q.id)===me.id)throw coreErr('INVALID','不能刪除自己的帳號');var dac=null;db.accounts().forEach(function(x){if(x.id===String(q.id))dac=x});if(dac&&String(dac.email||'').toLowerCase()===OWNER_EMAIL)throw coreErr('INVALID','這是站長（擁有者）帳號，不能刪除');db.deleteAccount(String(q.id));db.sessions().forEach(function(s){if(s.acct===String(q.id))db.deleteSession(s.hash)});log('刪除帳號',String(q.id));return {ok:true,accounts:db.accounts()}}
  case 'adminSaveSettings':{need(A);var p=q.settings||{},o={},keys=['minPool','minScore','cap','verseText','verseRef','adminEmails','googleClientId','lineChannelId'];
   keys.forEach(function(k){if(k in p)o[k]=String(p[k])});
   if('recOpen' in p)o.recOpen=p.recOpen?'是':'否';
   if(p.weights){var w={},k;for(k in W_DEFAULT)w[k]=Math.max(0,Math.min(30,num(p.weights[k],W_DEFAULT[k])));o.weights=JSON.stringify(w)}
   if('adminEmails' in o&&!isAdminEmail({adminEmails:o.adminEmails},me.email))throw coreErr('INVALID','站長名單裏要保留您自己的 Email');
+  if('adminEmails' in o&&String(o.adminEmails||'').toLowerCase().split(/[\s,;，、]+/).indexOf(OWNER_EMAIL)<0)o.adminEmails=OWNER_EMAIL+(o.adminEmails?',':'')+o.adminEmails;
   db.saveSettings(o);log('修改設定','',Object.keys(o).map(function(k){return {minPool:'推薦門檻',minScore:'最低契合度',cap:'每人推薦上限',verseText:'首頁經節',verseRef:'經節出處',adminEmails:'站長名單',googleClientId:'Google 登入設定',lineChannelId:'LINE 登入設定',recOpen:'推薦開關',weights:'計分比重'}[k]}).join('、'));
   return {ok:true,settings:getSettings(db)}}
  }
