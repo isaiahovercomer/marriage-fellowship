@@ -1,6 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.5.0','2026/12/26','兩種登入方式雙向綁定後，兩邊的帳號與聖徒資料會自動合併成一個帳號；站長可以查看每個人的完整使用紀錄，也能停權與恢復權限。'],
  ['0.4.2','2026/12/25','改善載入速度、操作便利性與資料保護。'],
  ['0.4.1','2026/12/25','見證選集分成四類，放上「水深之處」的婚姻見證：三十五篇文字見證的連結，和七支可以直接在這裏播放的夫婦專訪影片。'],
  ['0.4.0','2026/12/25','填表時每一欄旁邊，會照最新的設定標出這一欄開放給誰看；「配對方式與資料保護」也會列出只給信託父老看的欄位。'],
@@ -69,17 +70,17 @@ const demoEnv={verifyGoogle:t=>JSON.parse(t),verifyLine:t=>JSON.parse(t),now:()=
 function stamp(d){const p=n=>('0'+n).slice(-2);return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 function busy(on){busyN=Math.max(0,busyN+(on?1:-1));$('#busy').hidden=!busyN}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3600)}
-async function api(action,data){
- busy(true);
+async function api(action,data,quiet){
+ if(!quiet)busy(true);
  try{
-  const body=Object.assign({action:action,session:S.session||''},data||{});let j;
-  if(!['myProfile','elderData','adminAll','me','publicInfo','myRecs','photos'].includes(action))clearReadCache();
+  const body=Object.assign({},data||{},{action:action,session:S.session||''});let j;
+  if(!['myProfile','elderData','adminAll','me','publicInfo','myRecs','photos','trackEvent','adminAccounts','adminLogs','adminUserLogs'].includes(action))clearReadCache();
   if(DEMO){await new Promise(r=>setTimeout(r,90));j=clone(handle(demoDb,demoEnv,clone(body)))}
   else{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{const r=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}finally{clearTimeout(timer)}}
-  if(!j.ok){if(j.error==='SESSION_EXPIRED'&&S.user){signOut(true)}const e=new Error(j.message||'發生錯誤，請再試一次');e.code=j.error||'ERROR';throw e}
+  if(!j.ok){if(j.error==='SESSION_EXPIRED'&&S.user){signOut(true)}if(j.error==='ACCOUNT_REVOKED'){const had=S.user;if(had)signOut(true);S.session='';store.set('mf_session',null);toast(j.message||'這個帳號已被停權，無法使用，請聯絡站長')}const e=new Error(j.message||'發生錯誤，請再試一次');e.code=j.error||'ERROR';throw e}
   return j;
  }catch(e){if(!e.code)e.message=e.name==='AbortError'?'連線逾時，請檢查網路後再試一次':'連線失敗，請檢查網路後再試一次';throw e}
- finally{busy(false)}
+ finally{if(!quiet)busy(false)}
 }
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 // ---- 英文介面：資料仍以中文儲存，只把畫面上的字換成英文（對照表在 i18n.js，選英文時才下載）----
@@ -106,7 +107,8 @@ function mountGoogle(){const el=$('#gbtn');if(!el)return;initGsi().then(ok=>{con
 async function doLogin(provider,token){
  const binding=!!S.user;
  try{const j=await api('login',{provider:provider,token:token});S.session=j.session;S.user=j.user;if(!DEMO)store.set('mf_session',j.session);$('#modal').hidden=true;
-  toast(binding?'已綁定，之後兩種方式都能登入。':'登入成功，'+(j.user.name||'')+'平安！');if(binding)renderWho();else await enter()}
+  toast(j.merged?'已綁定並自動合併兩邊帳號與聖徒資料，現在統一為單一帳號。':binding?'已綁定，之後兩種方式都能登入。':'登入成功，'+(j.user.name||'')+'平安！');
+  if(j.merged){clearReadCache();S.my=null;S.recs=null;S.eSaints=null;await enter()}else if(binding)renderWho();else await enter()}
  catch(e){toast(e.message);if(provider==='line'&&window.liff){try{liff.logout()}catch(_){}}}
 }
 function signOut(silent){
@@ -510,6 +512,11 @@ function render(){
  if(S.view==='login')mountGoogle();
  hydratePhotos();
 }
+// 輕量的使用情形記錄：不阻斷畫面；舊版後端（v0.4.0）不認得時靜默略過
+function track(ev,target,detail){
+ if(!S.user||!S.session)return;
+ try{api('trackEvent',{event:ev,target:String(target||'').slice(0,80),detail:String(detail||'').slice(0,200)},true).catch(()=>{})}catch(_){}
+}
 function go(v){
  if(S.dirty&&S.view==='form'&&v!=='form'&&S.editMode==='my'&&S.user){   // 離開表單時自動存起來
   const d=S.edit;S.dirty=false;api('saveMyProfile',{data:d}).then(j=>{S.my=j.saint;S.recs=null;if(S.view==='home')render();toast('剛才的修改已自動儲存。')}).catch(e=>toast('自動儲存失敗：'+e.message))}
@@ -518,6 +525,7 @@ function go(v){
  S.view=allowed(v)?v:nav()[0][0];
  if(location.hash.slice(1)!==S.view){try{location.hash=S.view}catch(e){}}
  render();window.scrollTo(0,0);
+ track('page_view',S.view);
  if(S.view==='match'&&!S.recs&&S.user)api('myRecs').then(j=>{S.recs=j;if(S.view==='match')render()}).catch(e=>toast(e.message));
  if((S.view==='elder'||S.view==='mine')&&!S.eSaints&&isElder())loadElder().then(render).catch(e=>toast(e.message));
 }
@@ -536,7 +544,7 @@ function install(){
 function accountModal(){
  const u=S.user;
  openModal('我的帳號',`<p><b>${esc(u.name||'')}</b>${u.email?'　'+esc(u.email):''}</p><div class="row">${pill(u.hasLine?'ok':'','LINE '+(u.hasLine?'已綁定':'未綁定'))}${pill(u.hasGoogle?'ok':'','Google '+(u.hasGoogle?'已綁定':'未綁定'))}</div>
-  ${DEMO?'':`<div style="display:grid;gap:10px;justify-items:start">${u.hasLine?'':'<button class="btn sm line" data-act="line">加綁 LINE</button>'}${u.hasGoogle?'':'<div id="gbtn"></div>'}</div><p class="small">兩種都綁定後，用哪一種登入都是同一個帳號。</p>`}
+  ${DEMO?'':`<div style="display:grid;gap:10px;justify-items:start">${u.hasLine?'':'<button class="btn sm line" data-act="line">加綁 LINE</button>'}${u.hasGoogle?'':'<div id="gbtn"></div>'}</div><p class="small">兩種都綁定後，用哪一種登入都是同一個帳號。</p><p class="small">兩邊如果各有帳號或聖徒資料，加綁後會自動合併成同一個帳號（1 人＝1 列）。</p>`}
   ${u.role==='saint'&&S.my?'<p><button class="btn link" data-act="askdelme" style="color:var(--rose)">刪除我的全部資料</button></p>':''}`,
   '<button class="btn soft" type="button" data-act="signout">登出</button>');
  if(!DEMO&&!u.hasGoogle)mountGoogle();
@@ -546,7 +554,7 @@ async function act(d,t){
   case 'line':await lineLogin();break;
   case 'account':accountModal();break;
   case 'tcat':S.tcat=d.c||'';S.vplay='';render();break;
-  case 'vplay':S.vplay=d.v;render();break;
+  case 'vplay':S.vplay=d.v;track('video_view',d.v);render();break;
   case 'signout':$('#modal').hidden=true;signOut();break;
   case 'install':install();break;
   case 'lang':setLang(S.lang==='en'?'zh':'en');break;
@@ -579,9 +587,9 @@ document.addEventListener('click',e=>{
    if(f.ty==='one')p[d.k]=p[d.k]===d.v?'':d.v;
    else{let a=(p[d.k]||[]).slice();if(a.includes(d.v))a=a.filter(x=>x!==d.v);else{a.push(d.v);if(f.ex)a=d.v===f.ex?[f.ex]:a.filter(x=>x!==f.ex)}p[d.k]=a}
    delete S.auto[d.k];S.dirty=true;render();return}
-  if(d.open){const elderSide=S.view==='elder'||S.view==='mine'||!isStaff();if(S.view!=='elder'&&S.view!=='saint'&&S.view!=='form')S.from=S.view;S.sel=d.open;S.view=elderSide?'elder':'saint';render();window.scrollTo(0,0);return}
+  if(d.open){const elderSide=S.view==='elder'||S.view==='mine'||!isStaff();if(S.view!=='elder'&&S.view!=='saint'&&S.view!=='form')S.from=S.view;S.sel=d.open;S.view=elderSide?'elder':'saint';track('profile_view',d.open);render();window.scrollTo(0,0);return}
   if(d.status){const j=await api('saveMyProfile',{data:{status:d.status}});S.my=j.saint;S.recs=null;render();toast('狀態已改為「'+STATUS[d.status]+'」');return}
-  if(d.doc){S.doc=d.doc;render();window.scrollTo(0,0);return}
+  if(d.doc){S.doc=d.doc;track(S.view==='testimony'?'testimony_view':'doc_view',d.doc);render();window.scrollTo(0,0);return}
   if(d.rd){const r=S.rd;if(d.rd==='size')r.size=Math.max(14,Math.min(30,r.size+ +d.v));else if(d.rd==='font')r.font=r.font==='ming'?'kai':'ming';else r.bg={paper:'green',green:'white',white:'paper'}[r.bg];render();return}
   if(d.af!==undefined&&window.adminAct){await adminAct({act:'af',f:d.af},t);return}
   if(d.act)await act(d,t);

@@ -1,6 +1,6 @@
 /* 適婚聖徒交通平台：欄位定義、配對規則、資料處理邏輯。
    同一份程式給網站與 Google Apps Script 後端共用。 */
-var CORE_VERSION='0.4.0';
+var CORE_VERSION='0.5.0';
 
 // ───────── 欄位定義 ─────────
 // ty: text/tel/num/date/sel/one(單選)/many(複選)/area/photos/check　req: 必填

@@ -16,7 +16,36 @@ function applyAdmin(j){
 }
 function decorate(){S.saints.forEach(s=>{const c=contactOf(s,S.elders);s.eTitle=c.eTitle;s.eHall=c.eHall;if(c.ePhone)s.ePhone=c.ePhone;if(c.eLine)s.eLine=c.eLine})}
 async function loadAdmin(){applyAdmin(await cachedRead('adminAll',applyAdmin));if(isAdmin())S.pub={verseText:S.set.verseText,verseRef:S.set.verseRef};S.vEdit=null}
-function refreshLogs(){if(!isAdmin())return;api('adminAll').then(j=>{applyAdmin(j);if(['logs','admin','accounts'].indexOf(S.view)>=0)render()}).catch(()=>{})}
+S.acq=S.acq||{q:'',role:'',status:'',bind:'',page:0,data:null,fresh:false,loading:false};
+S.lg=S.lg||{q:'',action:'',page:0,data:null,fresh:false,loading:false};
+S.ul=S.ul||{id:'',page:0,data:null};
+const ACC_PAGE=25,LOG_PAGE=50,OWNER_MAIL='isaiah.overcomer@gmail.com';
+function keepFocus(id,fn){const el=document.getElementById(id),keep=el?el.selectionStart:0;fn();const q=document.getElementById(id);if(q){q.focus();try{q.setSelectionRange(keep,keep)}catch(_){}}}
+let acqTimer=null,lgTimer=null;
+function localAccts_(f){
+ const q=String(f.q||'').trim().toLowerCase(),all=(S.accounts||[]).map(a=>Object.assign({},a,{hasGoogle:!!a.googleSub,hasLine:!!a.lineSub,revoked:!!a.revoked,actCount:parseInt(a.actCount,10)||0,lastAct:a.lastAct||'',mergedFrom:a.mergedFrom||'',protectedOwner:String(a.email||'').toLowerCase()===OWNER_MAIL}));
+ const sum={total:all.length,active:0,revoked:0,dualBound:0,googleOnly:0,lineOnly:0,byRole:{saint:0,elder:0,manager:0,admin:0}};
+ all.forEach(a=>{if(a.revoked)sum.revoked++;else sum.active++;if(a.hasGoogle&&a.hasLine)sum.dualBound++;else if(a.hasGoogle)sum.googleOnly++;else if(a.hasLine)sum.lineOnly++;sum.byRole[a.role]=(sum.byRole[a.role]||0)+1});
+ const list=all.filter(a=>{if(f.role&&a.role!==f.role)return false;if(f.status==='revoked'&&!a.revoked)return false;if(f.status==='active'&&a.revoked)return false;if(f.bind==='dual'&&!(a.hasGoogle&&a.hasLine))return false;if(f.bind==='google'&&!(a.hasGoogle&&!a.hasLine))return false;if(f.bind==='line'&&!(!a.hasGoogle&&a.hasLine))return false;if(q&&[a.id,a.name,a.email,a.saintId,a.elder,a.note,a.mergedFrom].join(' ').toLowerCase().indexOf(q)<0)return false;return true});
+ const off=f.page*ACC_PAGE;return {ok:true,total:list.length,items:list.slice(off,off+ACC_PAGE),hasMore:off+ACC_PAGE<list.length,summary:sum};
+}
+function localLogs_(f){
+ const q=String(f.q||'').trim().toLowerCase(),all=S.logs||[],acts=[];all.forEach(l=>{if(l.action&&acts.indexOf(l.action)<0)acts.push(l.action)});
+ const list=all.filter(l=>(!f.action||l.action===f.action)&&(!q||[l.time,l.acct,l.name,l.action,l.target,l.detail].join(' ').toLowerCase().indexOf(q)>=0));
+ const off=f.page*LOG_PAGE;return {ok:true,total:list.length,items:list.slice(off,off+LOG_PAGE),hasMore:off+LOG_PAGE<list.length,actions:acts};
+}
+function loadAccts(){const f=S.acq;if(f.loading)return;f.loading=true;f.fresh=true;const mine=JSON.stringify([f.q,f.role,f.status,f.bind,f.page]);
+ api('adminAccounts',{q:f.q,role:f.role,status:f.status,bind:f.bind,offset:f.page*ACC_PAGE,limit:ACC_PAGE},true).then(j=>{f.loading=false;if(mine!==JSON.stringify([f.q,f.role,f.status,f.bind,f.page])){f.fresh=false}else f.data=j;if(S.view==='accounts')keepFocus('acq',render)}).catch(e=>{f.loading=false;f.fresh=true;if(e&&e.code==='UNKNOWN'){f.data=localAccts_(f);if(S.view==='accounts')keepFocus('acq',render)}else toast(e.message)})}
+function loadLogs(){const f=S.lg;if(f.loading)return;f.loading=true;f.fresh=true;const mine=JSON.stringify([f.q,f.action,f.page]);
+ api('adminLogs',{q:f.q,logAction:f.action,offset:f.page*LOG_PAGE,limit:LOG_PAGE},true).then(j=>{f.loading=false;if(mine!==JSON.stringify([f.q,f.action,f.page])){f.fresh=false}else f.data=j;if(S.view==='logs')keepFocus('lgq',render)}).catch(e=>{f.loading=false;f.fresh=true;if(e&&e.code==='UNKNOWN'){f.data=localLogs_(f);if(S.view==='logs')keepFocus('lgq',render)}else toast(e.message)})}
+function loadUserLogs(){const u=S.ul;api('adminUserLogs',{id:u.id,offset:u.page*LOG_PAGE,limit:LOG_PAGE},true).then(j=>{u.data=j;userLogsModal()}).catch(e=>{if(e&&e.code==='UNKNOWN'){const list=(S.logs||[]).filter(l=>l.acct===u.id),off=u.page*LOG_PAGE;u.data={ok:true,ids:[u.id],total:list.length,items:list.slice(off,off+LOG_PAGE),hasMore:off+LOG_PAGE<list.length};userLogsModal()}else toast(e.message)})}
+function pager(total,page,size,act){
+ const pages=Math.max(1,Math.ceil(total/size));if(page>=pages)page=pages-1;
+ const nums=[];for(let i=0;i<pages;i++)if(i===0||i===pages-1||Math.abs(i-page)<=2)nums.push(i);
+ let last=-1,btns='';nums.forEach(i=>{if(last>=0&&i-last>1)btns+='<span class="small">…</span>';btns+=`<button class="btn sm ${i===page?'':'ghost'}" data-act="${act}" data-p="${i}" ${i===page?'aria-current="page"':''}>${i+1}</button>`;last=i});
+ return `<div class="row between" style="margin:10px 0"><span class="small">第 ${page+1} / ${pages} 頁，共 ${total} 筆</span><span class="row"><button class="btn sm ghost" data-act="${act}" data-p="${page-1}" ${page<=0?'disabled':''}>上一頁</button>${btns}<button class="btn sm ghost" data-act="${act}" data-p="${page+1}" ${page>=pages-1?'disabled':''}>下一頁</button></span></div>`;
+}
+function refreshLogs(){if(!isAdmin())return;S.lg.fresh=false;S.acq.fresh=false;api('adminAll').then(j=>{applyAdmin(j);if(['logs','admin','accounts'].indexOf(S.view)>=0)render()}).catch(()=>{})}
 const A_FLT={all:['全部',()=>true],bro:['弟兄',p=>p.gender==='弟兄'],sis:['姊妹',p=>p.gender==='姊妹'],open:['開放推薦中',p=>p.status==='open'&&p.verified],talk:['交通中',p=>p.status==='talk'],pause:['暫停',p=>p.status==='pause'],
  pend:['等父老確認',p=>!p.verified],flag:['需確認',p=>!!p.flag],thin:['資料待補',p=>!p.birth||!p.edu],noelder:['沒有服事者',p=>!p.eName],self:['本人已綁定帳號',p=>!!p.acct]};
 const cnt=k=>S.saints.filter(A_FLT[k][1]).length;
@@ -83,13 +112,33 @@ function elderForm(name,preset){
  openModal(name?'編輯父老資料':'新增父老',inp('ef_name','姓名＊',e.name)+`<label class="lab" for="ef_title">稱呼</label><select id="ef_title"><option ${e.title==='弟兄'?'selected':''}>弟兄</option><option ${e.title==='姊妹'?'selected':''}>姊妹</option></select>`+inp('ef_phone','手機',e.phone,'tel')+inp('ef_line','LINE ID',e.line)+`<p class="hint">填了才會出現 LINE 聯絡鈕。登入 LINE 拿不到可以開啟聊天的連結，所以要請父老提供 LINE ID。</p>`+inp('ef_hall','會所',e.hall)+inp('ef_note','備註',e.note),
   `<button class="btn" type="button" data-act="saveelder" data-n="${esc(name)}">儲存</button>`);
 }
-VIEWS.accounts=()=>`<section><h1>帳號與權限</h1><p class="lead">每個登入過的人一個帳號，共 ${S.accounts.length} 個。點「設定」決定他的身分，或對應到聖徒、父老。</p></section>
+VIEWS.accounts=()=>{
+ const f=S.acq;if(!f.fresh&&!f.loading)setTimeout(loadAccts,0);
+ const d=f.data,sm=d?d.summary:{total:S.accounts.length,both:0,google:0,line:0,active:0,revoked:0},items=d?d.items:[];
+ const stat=(n,l)=>`<div class="card" style="padding:10px 14px;min-width:110px"><div class="small">${l}</div><b style="font-size:1.4em">${n}</b></div>`;
+ const opt=(v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`;
+ return `<section><h1>帳號與權限</h1><p class="lead">一個人只有一個帳號（1 人＝1 列）：Google 與 LINE 綁定後會自動合併。點「設定」決定他的身分，或對應到聖徒、父老。</p></section>
+ <section class="row" style="gap:10px;flex-wrap:wrap">${stat(sm.total,'總人數（1 人＝1 列）')}${stat(sm.both,'雙向已綁定')}${stat(sm.google,'僅 Google')}${stat(sm.line,'僅 LINE')}${stat(sm.active,'使用中')}${stat(sm.revoked,'已停權')}</section>
  <section class="card"><h2>${ic('shield','b')}四種身分</h2><dl class="kv">${['saint','elder','manager','admin'].map(k=>`<dt>${ROLE_L[k]}（${S.accounts.filter(a=>a.role===k).length}）</dt><dd>${ROLE_D[k]}</dd>`).join('')}</dl></section>
- <div class="note">新登入的人一律先是「聖徒」。要讓他成為父老：把身分改成父老，並選他在父老名單上的名字。要請人幫忙管理資料：把身分改成管理者（建議請他用 Google 登入，匯出的試算表才能分享給他）。已有舊資料的聖徒：選他對應的聖徒編號，他登入後就能看到並修改自己那一筆。</div>
- <ul class="rows">${S.accounts.map(a=>`<li><div class="row between"><span class="row">${a.picture?`<img class="ava" src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="ava">${esc((a.name||'?').slice(0,1))}</span>`}<b>${esc(a.name||'（沒有名稱）')}</b><span class="code">${esc(a.id)}</span></span>${pill(a.role==='admin'||a.role==='manager'?'talk':a.role==='elder'?'ok':'',ROLE_L[a.role]||a.role)}</div>
-  <div class="row">${tags([a.email,a.googleSub?'Google':'',a.lineSub?'LINE':'',a.saintId?'聖徒 '+a.saintId:'',a.elder?'父老 '+a.elder:''])}</div>
-  <div class="small">首次登入 ${esc(a.first||'')}　最近 ${esc(a.last||'')}　共 ${esc(a.count||0)} 次${a.note?'　備註：'+esc(a.note):''}</div>
-  <div class="row"><button class="btn sm ghost" data-act="acctform" data-id="${esc(a.id)}">設定</button>${a.id===S.user.id?'':`<button class="btn sm danger" data-act="askdelacct" data-id="${esc(a.id)}">刪除帳號</button>`}</div></li>`).join('')}</ul>`;
+ <div class="note">新登入的人一律先是「聖徒」。要讓他成為父老：把身分改成父老，並選他在父老名單上的名字。要請人幫忙管理資料：把身分改成管理者（建議請他用 Google 登入，匯出的試算表才能分享給他）。已有舊資料的聖徒：選他對應的聖徒編號，他登入後就能看到並修改自己那一筆。停權後這個帳號立刻不能使用，也不能再登入，可以隨時恢復。</div>
+ <section class="row" style="gap:8px;flex-wrap:wrap"><input id="acq" data-acq="1" type="search" placeholder="搜尋姓名、Email、帳號編號、聖徒編號、父老" value="${esc(f.q)}" aria-label="搜尋帳號" style="min-width:220px;flex:1">
+  <select data-accf="role" aria-label="身分篩選">${opt('','全部身分',f.role)}${['saint','elder','manager','admin'].map(k=>opt(k,ROLE_L[k],f.role)).join('')}</select>
+  <select data-accf="bind" aria-label="綁定篩選">${opt('','全部綁定',f.bind)}${opt('both','雙向已綁定',f.bind)}${opt('google','僅 Google',f.bind)}${opt('line','僅 LINE',f.bind)}</select>
+  <select data-accf="status" aria-label="權限篩選">${opt('','全部權限',f.status)}${opt('active','正常',f.status)}${opt('revoked','已停權',f.status)}</select></section>
+ ${d?pager(d.total,f.page,ACC_PAGE,'accpage'):'<p class="small">載入中……</p>'}
+ <ul class="rows">${items.map(a=>{const owner=a.protectedOwner||String(a.email||'').toLowerCase()===OWNER_MAIL,me=a.id===S.user.id;
+  return `<li><div class="row between"><span class="row">${a.picture?`<img class="ava" src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="ava">${esc((a.name||'?').slice(0,1))}</span>`}<b>${esc(a.name||'（沒有名稱）')}</b><span class="code">${esc(a.id)}</span></span><span class="row">${a.revoked?pill('no','已停權'):''}${pill(a.role==='admin'||a.role==='manager'?'talk':a.role==='elder'?'ok':'',ROLE_L[a.role]||a.role)}</span></div>
+  <div class="row">${a.hasGoogle&&a.hasLine?pill('ok','Google ＋ LINE 雙向已綁定'):(a.hasGoogle?pill('','Google'):'')+(a.hasLine?pill('','LINE'):'')}${tags([a.email,a.saintId?'聖徒 '+a.saintId:'',a.elder?'父老 '+a.elder:'',a.mergedFrom?'合併來源 '+a.mergedFrom:''])}</div>
+  <div class="small">首次登入 ${esc(a.first||'')}　最近登入 ${esc(a.last||'')}　登入 ${esc(a.count||0)} 次　活動 ${esc(a.actCount||0)} 次　最近活動 ${esc(a.lastAct||'（無）')}${a.note?'　備註：'+esc(a.note):''}</div>
+  ${a.revoked?`<div class="small">停權時間 ${esc(a.revokedAt||'')}　操作者 ${esc(a.revokedBy||'')}　原因：${esc(a.revokedReason||'（未填）')}</div>`:''}
+  <div class="row"><button class="btn sm ghost" data-act="acctform" data-id="${esc(a.id)}">設定</button><button class="btn sm ghost" data-act="acctlogs" data-id="${esc(a.id)}">使用紀錄</button>${a.revoked?`<button class="btn sm" data-act="askrestore" data-id="${esc(a.id)}">恢復權限</button>`:(me||owner?'':`<button class="btn sm danger" data-act="askrevoke" data-id="${esc(a.id)}">停權</button>`)}${me?'':`<button class="btn sm danger" data-act="askdelacct" data-id="${esc(a.id)}">刪除帳號</button>`}</div></li>`}).join('')||(d?'<li>沒有符合的帳號。</li>':'')}</ul>
+ ${d&&d.total>ACC_PAGE?pager(d.total,f.page,ACC_PAGE,'accpage'):''}</section>`;
+};
+function userLogsModal(){
+ const u=S.ul,d=u.data,a=acctOf(u.id)||{};
+ const body=d?`<p class="small">${d.ids&&d.ids.length>1?'含合併前的舊帳號：'+esc(d.ids.slice(1).join('、'))+'。':''}登入 ${esc(a.count||0)} 次，活動 ${esc(a.actCount||0)} 次，最近活動 ${esc(a.lastAct||'（無）')}</p>${pager(d.total,u.page,LOG_PAGE,'ulpage')}<ul class="rows">${d.items.map(l=>`<li class="small"><b>${esc(l.time)}</b>　${esc(l.action)}${l.target?'　'+esc(l.target):''}${l.detail?'　'+esc(l.detail):''}${l.acct!==u.id?'　<span class="code">'+esc(l.acct)+'</span>':''}</li>`).join('')||'<li>還沒有紀錄。</li>'}</ul>`:'<p>載入中……</p>';
+ openModal('使用紀錄：'+(a.name||u.id),body);
+}
 function acctForm(id){
  const a=acctOf(id);if(!a)return;
  openModal('設定帳號：'+(a.name||a.id),`<label class="lab" for="af_role">身分</label><select id="af_role">${['saint','elder','manager','admin'].map(k=>`<option value="${k}" ${a.role===k?'selected':''}>${ROLE_L[k]}</option>`).join('')}</select><p class="hint">聖徒：只看自己的資料。父老：瀏覽資料庫。管理者：管理全部聖徒與父老資料、匯出。站長：全部。</p>
@@ -121,11 +170,13 @@ VIEWS.weights=()=>{
  <div class="savebar"><span class="small">${S.wDirty?'有還沒儲存的修改':'設定已儲存'}</span><button class="btn sm" data-act="savesettings">儲存設定</button></div>`;
 };
 VIEWS.logs=()=>{
- const acts=[];S.logs.forEach(l=>{if(acts.indexOf(l.action)<0)acts.push(l.action)});
- const list=S.lflt?S.logs.filter(l=>l.action===S.lflt):S.logs;
- return `<section><h1>操作紀錄</h1><p class="lead">誰在什麼時候登入、看了或改了什麼，都記在這裏（最近 ${S.logs.length} 筆）。紀錄只寫改了哪些欄位，不寫內容。</p></section>
- <section><select id="lf" data-lf="1" aria-label="篩選動作"><option value="">全部動作</option>${acts.map(a=>`<option ${S.lflt===a?'selected':''}>${esc(a)}</option>`).join('')}</select></section>
- <section class="card" style="padding:8px 10px"><div class="tw"><table><thead><tr><th>時間</th><th>誰</th><th>動作</th><th>對象</th><th>內容</th></tr></thead><tbody>${list.map(l=>`<tr><td class="nw">${esc(l.time)}</td><td class="nw">${esc(l.name||'')}<span class="small"> ${esc(l.acct||'')}</span></td><td class="nw">${esc(l.action)}</td><td class="nw">${esc(l.target||'')}</td><td>${esc(l.detail||'')}</td></tr>`).join('')||'<tr><td colspan="5">還沒有紀錄。</td></tr>'}</tbody></table></div></section>`;
+ const f=S.lg;if(!f.fresh&&!f.loading)setTimeout(loadLogs,0);
+ const d=f.data,acts=d?d.actions:[];
+ return `<section><h1>操作紀錄</h1><p class="lead">誰在什麼時候登入、看了或改了什麼，都記在這裏${d?'（共 '+d.total+' 筆，沒有筆數上限）':''}。紀錄只寫改了哪些欄位，不寫內容。</p></section>
+ <section class="row" style="gap:8px;flex-wrap:wrap"><input id="lgq" data-lgq="1" type="search" placeholder="搜尋姓名、帳號、內容" value="${esc(f.q)}" aria-label="搜尋紀錄" style="min-width:220px;flex:1"><select id="lf" data-lf="1" aria-label="篩選動作"><option value="">全部動作</option>${acts.map(a=>`<option ${f.action===a?'selected':''}>${esc(a)}</option>`).join('')}</select></section>
+ ${d?pager(d.total,f.page,LOG_PAGE,'lgpage'):'<p class="small">載入中……</p>'}
+ <section class="card" style="padding:8px 10px"><div class="tw"><table><thead><tr><th>時間</th><th>誰</th><th>動作</th><th>對象</th><th>內容</th></tr></thead><tbody>${(d?d.items:[]).map(l=>`<tr><td class="nw">${esc(l.time)}</td><td class="nw">${esc(l.name||'')}<span class="small"> ${esc(l.acct||'')}</span></td><td class="nw">${esc(l.action)}</td><td class="nw">${esc(l.target||'')}</td><td>${esc(l.detail||'')}</td></tr>`).join('')||`<tr><td colspan="5">${d?'沒有符合的紀錄。':'載入中……'}</td></tr>`}</tbody></table></div></section>
+ ${d&&d.total>LOG_PAGE?pager(d.total,f.page,LOG_PAGE,'lgpage'):''}`;
 };
 const VIS_L={'':'所有父老（姓名隱藏）',t:'只有信託父老與管理者',age:'其他父老只看到年次與年齡',pub:'會顯示給被推薦的一方',photo:'本人決定是否開放'};
 VIEWS.fields=()=>`<div><button class="btn sm ghost" data-go="${isAdmin()?'admin':'visib'}">${isAdmin()?'回總覽':'回公開設定'}</button></div><section><h1>欄位說明</h1><p class="lead">共 ${FIELDS.length} 欄，其中 ${FIELDS.filter(f=>f.req).length} 欄必填，分成 ${STEPS.length} 步。</p></section>
@@ -175,9 +226,17 @@ async function adminAct(d,t){
   case 'askdelelder':ask('移出名單：'+d.n,'這位父老會從名單移除，他的帳號也不能再瀏覽資料庫。聖徒資料裏填的服事者姓名不會變。','delelder','確定移出',`data-n="${esc(d.n)}"`);break;
   case 'delelder':applyAdmin(await api('adminDeleteElder',{name:d.n}));$('#modal').hidden=true;render();toast('已移出名單。');refreshLogs();break;
   case 'acctform':acctForm(d.id);break;
-  case 'saveacct':{const j=await api('adminSaveAccount',{id:d.id,role:v('af_role'),elder:v('af_elder'),saintId:v('af_saint'),note:v('af_note')});$('#modal').hidden=true;applyAdmin(await api('adminAll'));render();toast('已儲存帳號設定。');break}
+  case 'accpage':S.acq.page=Math.max(0,+d.p);S.acq.fresh=false;render();break;
+  case 'lgpage':S.lg.page=Math.max(0,+d.p);S.lg.fresh=false;render();break;
+  case 'acctlogs':S.ul={id:d.id,page:0,data:null};userLogsModal();loadUserLogs();break;
+  case 'ulpage':S.ul.page=Math.max(0,+d.p);loadUserLogs();break;
+  case 'askrevoke':{const a=acctOf(d.id)||{};openModal('停權帳號：'+(a.name||d.id),`<p>停權後這個帳號立刻不能使用，也不能再用 Google 或 LINE 登入；可以隨時恢復。</p><label class="lab" for="rv_reason">停權原因</label><input id="rv_reason" type="text" maxlength="200">`,`<button class="btn danger" type="button" data-act="dorevoke" data-id="${esc(d.id)}">確定停權</button>`);break}
+  case 'dorevoke':{const j=await api('adminRevokeAccount',{id:d.id,reason:v('rv_reason')});S.accounts=j.accounts||S.accounts;S.acq.fresh=false;$('#modal').hidden=true;render();toast('已停權這個帳號。');refreshLogs();break}
+  case 'askrestore':ask('恢復權限：'+d.id,'恢復後這個帳號可以重新登入使用。','dorestore','確定恢復',`data-id="${esc(d.id)}"`);break;
+  case 'dorestore':{const j=await api('adminRestoreAccount',{id:d.id});S.accounts=j.accounts||S.accounts;S.acq.fresh=false;$('#modal').hidden=true;render();toast('已恢復權限。');refreshLogs();break}
+  case 'saveacct':{const j=await api('adminSaveAccount',{id:d.id,role:v('af_role'),elder:v('af_elder'),saintId:v('af_saint'),note:v('af_note')});$('#modal').hidden=true;applyAdmin(await api('adminAll'));S.acq.fresh=false;render();toast('已儲存帳號設定。');break}
   case 'askdelacct':ask('刪除帳號 '+d.id,'這個人下次登入會變成新的帳號。他填的聖徒資料不會被刪除。','delacct','確定刪除',`data-id="${esc(d.id)}"`);break;
-  case 'delacct':applyAdmin(await api('adminDeleteAccount',{id:d.id}));$('#modal').hidden=true;render();toast('已刪除帳號。');refreshLogs();break;
+  case 'delacct':applyAdmin(await api('adminDeleteAccount',{id:d.id}));S.acq.fresh=false;$('#modal').hidden=true;render();toast('已刪除帳號。');refreshLogs();break;
   case 'recopen':S.wEdit.recOpen=d.v==='1';S.wDirty=true;render();break;
   case 'wreset':S.wEdit.weights=clone(W_DEFAULT);S.wDirty=true;render();break;
   case 'savesettings':{const j=await api('adminSaveSettings',{settings:S.wEdit});S.set=j.settings;S.wEdit=null;S.wDirty=false;S.pub={verseText:S.set.verseText,verseRef:S.set.verseRef};render();toast('設定已儲存。');refreshLogs();break}
@@ -194,13 +253,16 @@ async function adminAct(d,t){
  }
 }
 function adminInput(t,d){
+ if(d.acq){S.acq.q=t.value;S.acq.page=0;S.acq.fresh=false;clearTimeout(acqTimer);acqTimer=setTimeout(()=>{if(S.view==='accounts')loadAccts()},300);return}
+ if(d.lgq){S.lg.q=t.value;S.lg.page=0;S.lg.fresh=false;clearTimeout(lgTimer);lgTimer=setTimeout(()=>{if(S.view==='logs')loadLogs()},300);return}
  if(d.aq){S.aflt.q=t.value;const keep=t.selectionStart;render();const q=$('#aq');q.focus();try{q.setSelectionRange(keep,keep)}catch(_){}return}
  if(d.w&&S.wEdit){S.wEdit.weights[d.w]=+t.value;S.wDirty=true;$('#wv_'+d.w).textContent=t.value;$('#wtot').textContent=Object.keys(W_LABEL).reduce((a,k)=>a+(+S.wEdit.weights[k]||0),0);$('#sim').textContent=simulate(S.wEdit);return}
  if(d.set&&S.wEdit){S.wEdit[d.set]=t.type==='number'?Math.max(d.set==='cap'?1:0,+t.value||0):t.value;S.wDirty=true;if(t.type==='number')$('#sim').textContent=simulate(S.wEdit)}
 }
 function adminChange(t){
  if(t.dataset.setstatus){const id=t.dataset.setstatus;api('adminSaveSaint',{saint:{id:id,status:t.value}}).then(j=>{Object.assign(S.saints.find(x=>x.id===id),j.saint);decorate();render();toast('狀態已改為「'+STATUS[t.value]+'」');refreshLogs()}).catch(e=>toast(e.message))}
- if(t.dataset.lf){S.lflt=t.value;render()}
+ if(t.dataset.lf){S.lg.action=t.value;S.lg.page=0;S.lg.fresh=false;render()}
+ if(t.dataset.accf){S.acq[t.dataset.accf]=t.value;S.acq.page=0;S.acq.fresh=false;render()}
  if(t.dataset.moveto&&t.value){const id=t.dataset.moveto,to=t.value;api('adminSaveSaint',{saint:{id:id,eName:to}}).then(j=>{Object.assign(S.saints.find(x=>x.id===id),j.saint);decorate();render();toast('已轉給 '+to+' 服事。');refreshLogs()}).catch(e=>{toast(e.message);render()})}
  if(t.dataset.vis&&S.vEdit){S.vEdit[t.dataset.vis]=t.value;S.vDirty=true;const b=$('#visState');if(b)b.textContent='有還沒儲存的修改'}
 }

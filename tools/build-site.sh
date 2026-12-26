@@ -3,6 +3,7 @@
 # 只放網站用得到的檔案；後端原始檔、測試、示範資料不上傳。
 cd "$(dirname "$0")/.." || exit 1
 rm -rf dist && mkdir -p dist/site/img
+cp version.json dist/site/
 cp index.html privacy.html style.css core.js config.js app.js admin.js export.js i18n.js manifest.json sw.js _headers dist/site/
 cp img/*.png dist/site/img/
 mkdir -p dist/site/docs && cp docs/*.json dist/site/docs/
