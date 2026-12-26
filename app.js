@@ -1,6 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.4.2','2026/12/25','改善載入速度、操作便利性與資料保護。'],
  ['0.4.1','2026/12/25','見證選集分成四類，放上「水深之處」的婚姻見證：三十五篇文字見證的連結，和七支可以直接在這裏播放的夫婦專訪影片。'],
  ['0.4.0','2026/12/25','填表時每一欄旁邊，會照最新的設定標出這一欄開放給誰看；「配對方式與資料保護」也會列出只給信託父老看的欄位。'],
  ['0.3.1','2026/12/25','信息選讀放上「青年聖徒在婚姻與擇配上應有的認識」三篇，可以直接在網站裏閱讀。'],
@@ -54,6 +55,15 @@ function scene(h){h=h||190;return `<svg viewBox="0 0 390 ${h}" preserveAspectRat
 
 // ───────── 與後端溝通 ─────────
 let demoDb=null,busyN=0,tt;
+// 個資只保留於此頁記憶體；登出或寫入時立即失效。
+let readCache=Object.create(null),cacheEpoch=0;
+function clearReadCache(){readCache=Object.create(null);cacheEpoch++}
+async function cachedRead(action,apply){
+ const cached=readCache[action],session=S.session,epoch=cacheEpoch;
+ const update=api(action).then(j=>{if(S.session===session&&cacheEpoch===epoch){readCache[action]=clone(j);if(cached&&!S.dirty&&!S.edit){apply(j);render()}}return j});
+ if(cached){update.catch(e=>toast(e.message));return clone(cached)}
+ return update;
+}
 const demoEnv={verifyGoogle:t=>JSON.parse(t),verifyLine:t=>JSON.parse(t),now:()=>Date.now(),uuid:()=>Math.random().toString(36).slice(2)+Date.now().toString(36),
  sha256:s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return 'h'+h},stamp:()=>stamp(new Date()),sheetUrl:''};
 function stamp(d){const p=n=>('0'+n).slice(-2);return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
@@ -63,11 +73,12 @@ async function api(action,data){
  busy(true);
  try{
   const body=Object.assign({action:action,session:S.session||''},data||{});let j;
+  if(!['myProfile','elderData','adminAll','me','publicInfo','myRecs','photos'].includes(action))clearReadCache();
   if(DEMO){await new Promise(r=>setTimeout(r,90));j=clone(handle(demoDb,demoEnv,clone(body)))}
-  else{const r=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});j=await r.json()}
+  else{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{const r=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}finally{clearTimeout(timer)}}
   if(!j.ok){if(j.error==='SESSION_EXPIRED'&&S.user){signOut(true)}const e=new Error(j.message||'發生錯誤，請再試一次');e.code=j.error||'ERROR';throw e}
   return j;
- }catch(e){if(!e.code)e.message='連線失敗，請檢查網路後再試一次';throw e}
+ }catch(e){if(!e.code)e.message=e.name==='AbortError'?'連線逾時，請檢查網路後再試一次':'連線失敗，請檢查網路後再試一次';throw e}
  finally{busy(false)}
 }
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -99,7 +110,7 @@ async function doLogin(provider,token){
  catch(e){toast(e.message);if(provider==='line'&&window.liff){try{liff.logout()}catch(_){}}}
 }
 function signOut(silent){
- const had=S.session;S.session='';S.user=null;S.my=null;S.recs=null;S.eSaints=null;S.saints=[];S.accounts=[];S.logs=[];S.edit=null;S.photos={};S.photoWait={};store.set('mf_session',null);
+ const had=S.session;clearReadCache();S.session='';S.user=null;S.my=null;S.recs=null;S.eSaints=null;S.saints=[];S.accounts=[];S.logs=[];S.edit=null;S.photos={};S.photoWait={};store.set('mf_session',null);
  if(had&&!silent)api('logout',{session:had}).catch(()=>{});
  try{if(window.liff&&liff.isLoggedIn())liff.logout()}catch(e){}
  try{if(window.google)google.accounts.id.disableAutoSelect()}catch(e){}
@@ -116,8 +127,10 @@ async function enter(want){
  else if(r==='elder'){await loadElder();go(want&&allowed(want)?want:'elder')}
  else{await loadMine();go(want&&allowed(want)?want:'home')}
 }
-async function loadMine(){const j=await api('myProfile');S.my=j.saint;S.pub=j.settings||{};S.user=j.user;S.recs=null}
-async function loadElder(){const j=await api('elderData');S.eSaints=j.saints;S.eSet=j.settings;S.user=j.user}
+function applyMine(j){S.my=j.saint;S.pub=j.settings||{};S.user=j.user;S.recs=null}
+async function loadMine(){applyMine(await cachedRead('myProfile',applyMine))}
+function applyElder(j){S.eSaints=j.saints;S.eSet=j.settings;S.user=j.user}
+async function loadElder(){applyElder(await cachedRead('elderData',applyElder))}
 function nav(){
  if(!S.user)return [['login','登入'],['vision','信息選讀'],['testimony','見證選集']];
  if(isStaff()&&window.ADMIN_NAV)return (isAdmin()?ADMIN_NAV:MANAGER_NAV).concat([['elder','父老入口'],['mine','我服事的聖徒'],['vision','信息選讀'],['testimony','見證選集']]);
@@ -154,7 +167,7 @@ VIEWS.login=()=>`<section class="hero arch">${scene(250)}</section>
 // ───────── 適婚聖徒 ─────────
 function blank(){return {church:'台中市召會',life:[],meetings:[],serving:[],train:[],asp:[],skills:[],hobbies:[],health:[],must:[],plus:[],no:[],status:'open'}}
 VIEWS.home=()=>{
- const p=S.my,name=p&&p.name?p.name+(p.gender||''):(S.user.name||'');
+ const p=S.my,name=p&&p.name?p.name+esc(p.gender||''):(S.user.name||'');
  const hero=`<section class="hero">${scene(190)}<div class="txt"><h1>${esc(name)}，平安</h1><p>願主親自帶領您的每一步。</p></div></section>`;
  if(!p)return hero+`<section class="card glow"><h2>${ic('pen')}先把資料填好</h2><ol class="plain"><li>分九步填寫，可以隨時存起來、下次再填。</li><li>您信託的父老確認後，資料才會交給服事的父老們。</li><li>在禱告和交通裏，等候主的帶領。</li></ol>
    <div class="row"><button class="btn" data-go="form">開始填寫</button><span class="small">已經有打好的資料？第一步可以直接貼上帶入。</span></div></section>${verse()}${safeCard()}`;
@@ -320,9 +333,9 @@ VIEWS.match=()=>{
 // ───────── 父老 ─────────
 function pubText(p){return [p.id,p.gender,p.edu,p.job,p.jobTitle,p.district,p.city,p.pers,p.eName,p.name].concat(p.life,p.train,p.asp,p.skills,p.hobbies,[p.prefNote,p.aspNote,p.note]).join(' ')}
 function eRows(list){
- return list.map(p=>`<li><div class="row"><span class="whon">${p._mine?esc(p.name||p.id)+(p.gender||''):eLabel(p)}</span>${p._mine?'':`<span>服事的${p.gender||''}</span>`}<span class="code">${esc(p.id)}</span>${p.status==='talk'?pill('talk','交通中'):''}${p._mine?pill('ok','我服事的'):''}</div>
+ return list.map(p=>`<li><div class="row"><span class="whon">${p._mine?esc(p.name||p.id)+esc(p.gender||''):eLabel(p)}</span>${p._mine?'':`<span>服事的${esc(p.gender||'')}</span>`}<span class="code">${esc(p.id)}</span>${p.status==='talk'?pill('talk','交通中'):''}${p._mine?pill('ok','我服事的'):''}</div>
   <div class="row">${tags(facts(p))}</div><div class="small">${esc((p.life||[]).join('、'))}　${esc((p.train||[]).join('、'))}</div>
-  <div class="row">${p._mine?'':contact(p)}<button class="btn sm soft" data-open="${p.id}">看條件</button></div></li>`).join('')||'<li class="small">沒有符合的資料。</li>';
+  <div class="row">${p._mine?'':contact(p)}<button class="btn sm soft" data-open="${esc(p.id)}">看條件</button></div></li>`).join('')||'<li class="small">沒有符合的資料。</li>';
 }
 VIEWS.elder=()=>{
  if(!S.eSaints)return `<section class="card"><p class="small">讀取中……</p></section>`;
@@ -353,7 +366,7 @@ function vDetail(p,adminMode){
    if(!d||(!full&&f.k==='photoShare'))return '';
    return `<dt>${f.l.replace(/（.*?）/g,'')}</dt><dd>${d}</dd>`}).join('');
   return rows?`<section class="card"><h2>${st.t}</h2><dl class="kv">${rows}</dl></section>`:''}).join('');
- const title=full?esc(p.name||'（姓名未填）')+(p.gender||''):eLabel(p)+' 服事的'+(p.gender||'');
+ const title=full?esc(p.name||'（姓名未填）')+esc(p.gender||''):eLabel(p)+' 服事的'+esc(p.gender||'');
  return `<div><button class="btn sm ghost" data-act="back">回上一頁</button></div>
  <section><h1>${title}</h1><div class="row" style="margin-top:6px"><span class="code">${esc(p.id)}</span>${pill(p.status==='open'?'ok':'talk',STATUS[p.status]||'')}${p.verified?'':pill('warn','等候父老確認')}${tags(facts(p))}</div></section>
  ${adminMode&&window.adminDetailTop?adminDetailTop(p):''}
@@ -366,15 +379,15 @@ function breakdown(m){
 }
 function suggest(p,all,set){
  const ms=(pairAll(all,set.weights,set.minScore,set.cap)[p.id]||[]);
- return ms.length?ms.map(m=>`<div class="card calm"><div class="row between"><b>${m.b.name&&(m.b._mine||isStaff()&&S.view==='saint')?esc(m.b.name)+(m.b.gender||''):eLabel(m.b)+' 服事的'+(m.b.gender||'')}</b><span class="small">契合度 ${m.score}　<span class="code">${esc(m.b.id)}</span></span></div><div class="row">${tags(facts(m.b))}</div>${breakdown(m)}
-   <div class="row">${contact(m.b)}<button class="btn sm ghost" data-open="${m.b.id}">看對方條件</button></div></div>`).join(''):'<p class="small">目前沒有契合度達標的對象（對方要在「開放推薦中」且已確認）。</p>';
+ return ms.length?ms.map(m=>`<div class="card calm"><div class="row between"><b>${m.b.name&&(m.b._mine||isStaff()&&S.view==='saint')?esc(m.b.name)+esc(m.b.gender||''):eLabel(m.b)+' 服事的'+esc(m.b.gender||'')}</b><span class="small">契合度 ${m.score}　<span class="code">${esc(m.b.id)}</span></span></div><div class="row">${tags(facts(m.b))}</div>${breakdown(m)}
+   <div class="row">${contact(m.b)}<button class="btn sm ghost" data-open="${esc(m.b.id)}">看對方條件</button></div></div>`).join(''):'<p class="small">目前沒有契合度達標的對象（對方要在「開放推薦中」且已確認）。</p>';
 }
 VIEWS.mine=()=>{
  if(!S.eSaints)return `<section class="card"><p class="small">讀取中……</p></section>`;
  const mine=S.eSaints.filter(p=>p._mine);
- const cards=mine.map(p=>`<section class="card"><div class="row between"><span class="whon">${esc(p.name||p.id)}${p.gender||''}</span>${p.verified?pill(p.status==='open'?'ok':'talk',STATUS[p.status]):pill('warn','等您確認')}</div>
+ const cards=mine.map(p=>`<section class="card"><div class="row between"><span class="whon">${esc(p.name||p.id)}${esc(p.gender||'')}</span>${p.verified?pill(p.status==='open'?'ok':'talk',STATUS[p.status]):pill('warn','等您確認')}</div>
    <div class="row"><span class="code">${esc(p.id)}</span>${tags(facts(p))}</div>
-   <div class="row">${p.verified?'':`<button class="btn sm" data-act="verify" data-id="${p.id}">確認是我服事的聖徒</button>`}<button class="btn sm ghost" data-open="${p.id}">看完整資料</button>${p.verified?`<button class="btn sm soft" data-act="toggle" data-id="${p.id}">${S.open===p.id?'收起建議':'看配對建議'}</button>`:''}</div>
+   <div class="row">${p.verified?'':`<button class="btn sm" data-act="verify" data-id="${esc(p.id)}">確認是我服事的聖徒</button>`}<button class="btn sm ghost" data-open="${esc(p.id)}">看完整資料</button>${p.verified?`<button class="btn sm soft" data-act="toggle" data-id="${esc(p.id)}">${S.open===p.id?'收起建議':'看配對建議'}</button>`:''}</div>
    ${S.open===p.id?suggest(p,S.eSaints,S.eSet):''}</section>`).join('');
  return `<section><h1>我服事的聖徒</h1><p class="lead">填您為信託父老的聖徒。確認之後，他們的資料才會交到服事的父老們手中。</p></section>
  ${cards||`<section class="empty"><p>還沒有聖徒對應到您的名字。</p><p class="small">如果有聖徒已經填您為服事者卻沒有出現，請聯絡負責婚姻服事的弟兄。</p></section>`}`;
@@ -556,6 +569,8 @@ async function act(d,t){
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-demo],[data-go],[data-step],[data-k][data-v],[data-act],[data-open],[data-status],[data-doc],[data-rd],[data-af]');if(!t)return;
  const d=t.dataset;
+ if(t.dataset.pending==='1')return;
+ if(t.tagName==='BUTTON')t.dataset.pending='1';
  (async()=>{
   if('demo' in d){if(!d.demo){signOut(true);$('#toast').classList.remove('on');return}const w=DEMO_WHO[d.demo];S.user=null;S.session='';await doLogin(w.provider,JSON.stringify(w));return}
   if(d.step!==undefined){S.step=+d.step;S.showMiss=false;if(!d.go){render();window.scrollTo(0,0);return}}
@@ -570,7 +585,7 @@ document.addEventListener('click',e=>{
   if(d.rd){const r=S.rd;if(d.rd==='size')r.size=Math.max(14,Math.min(30,r.size+ +d.v));else if(d.rd==='font')r.font=r.font==='ming'?'kai':'ming';else r.bg={paper:'green',green:'white',white:'paper'}[r.bg];render();return}
   if(d.af!==undefined&&window.adminAct){await adminAct({act:'af',f:d.af},t);return}
   if(d.act)await act(d,t);
- })().catch(err=>toast(err.message||'發生錯誤'));
+ })().catch(err=>toast(err.message||'發生錯誤')).finally(()=>{delete t.dataset.pending});
 });
 document.addEventListener('input',e=>{
  const t=e.target,d=t.dataset;
@@ -596,7 +611,7 @@ async function boot(){
  setLang(S.lang);
  if(!DEMO&&!CFG.api){$('#main').innerHTML='<section class="card"><h2>網站準備中</h2><p>再過一會兒就能使用。</p></section>';return}
  if(DEMO){
-  await loadScript('server.js?v='+VERSIONS[0][0]);await loadScript('demo.js?v='+VERSIONS[0][0]);demoDb=memDb(demoSeed());$('#demoBar').innerHTML=DEMO_BAR;$('#demoBar').hidden=false;
+  await Promise.all([loadScript('server.js?v='+VERSIONS[0][0]),loadScript('demo.js?v='+VERSIONS[0][0])]);demoDb=memDb(demoSeed());$('#demoBar').innerHTML=DEMO_BAR;$('#demoBar').hidden=false;
   const hot=window.claude&&window.claude.hot,d=(hot&&hot.data)||{};
   if(hot&&hot.snapshot)hot.snapshot(()=>({role:S.user?S.user.role:'',view:S.view}));
   const role=d.role||'saint';await doLogin(DEMO_WHO[role].provider,JSON.stringify(DEMO_WHO[role]));$('#toast').classList.remove('on');
