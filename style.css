@@ -215,3 +215,15 @@ html[lang=en] .hero h1{font-size:21px;letter-spacing:0}
 .vgo::after{content:"";position:absolute;left:25px;top:19px;border-left:19px solid var(--olive-d);border-top:12px solid transparent;border-bottom:12px solid transparent}
 .vlen{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12.5px;line-height:1;padding:4px 6px;border-radius:5px}
 .vid figcaption{display:grid;gap:2px;justify-items:start}.vid figcaption b{font:700 17px/1.45 var(--disp)}
+
+/* 可讀性、鍵盤焦點與單手操作 */
+:root{--ink2:#68584f;--olive:#49663e;--sky:#365f7d;--rose:#a33e2b}
+:focus-visible{outline:3px solid #73500b;outline-offset:3px}
+button,.tabs a,.who,.stp,.chip,.lang,.phx{min-height:44px;min-width:44px}
+.tabs a{display:inline-flex;align-items:center;justify-content:center}
+button:active,.tabs a:active,.btn:active{transform:scale(.97)}
+input::placeholder,textarea::placeholder{color:#68584f;opacity:1}
+.btn.line{background:#08743b;color:#fff}
+.card{border:1px solid #eadfd1}
+body{overflow-x:hidden;overflow-wrap:break-word}
+@media(max-width:390px){.top{padding-inline:12px}.brand b{font-size:17px;white-space:normal}.brand small{letter-spacing:.1em}main{padding-inline:12px}.card{padding:16px}.topr{flex-shrink:0}}

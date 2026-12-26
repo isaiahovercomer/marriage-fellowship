@@ -9,12 +9,13 @@ const ROLE_D={saint:'只看得到、改得到自己的資料。',elder:'可以�
 var ADMIN_STEP={id:'adm',t:'管理欄位',d:'這一頁聖徒本人看不到。',f:[
  {k:'_st',l:'狀態',ty:'one',o:['開放推薦中','交通中','暫停']},{k:'_vf',l:'父老確認',ty:'one',o:['已確認','未確認']},
  {k:'note',l:'服事者備註（迫切度、補充說明）',ty:'area',h:'父老們看得到這一欄。'},{k:'flag',l:'需確認事項',ty:'area',h:'處理完就清空，這筆就不會再列在待處理。'},{k:'src',l:'資料來源',ty:'text'}]};
+function safeSheetUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='docs.google.com'?u.href:'#'}catch(_){return '#'}}
 function applyAdmin(j){
  S.elders=j.elders||S.elders;S.accounts=j.accounts||S.accounts;if(j.logs)S.logs=j.logs;if(j.settings)S.set=j.settings;if('sheetUrl' in j)S.sheetUrl=j.sheetUrl;if(j.user)S.user=j.user;
  if(j.saints)S.saints=j.saints;decorate();
 }
 function decorate(){S.saints.forEach(s=>{const c=contactOf(s,S.elders);s.eTitle=c.eTitle;s.eHall=c.eHall;if(c.ePhone)s.ePhone=c.ePhone;if(c.eLine)s.eLine=c.eLine})}
-async function loadAdmin(){applyAdmin(await api('adminAll'));if(isAdmin())S.pub={verseText:S.set.verseText,verseRef:S.set.verseRef};S.vEdit=null}
+async function loadAdmin(){applyAdmin(await cachedRead('adminAll',applyAdmin));if(isAdmin())S.pub={verseText:S.set.verseText,verseRef:S.set.verseRef};S.vEdit=null}
 function refreshLogs(){if(!isAdmin())return;api('adminAll').then(j=>{applyAdmin(j);if(['logs','admin','accounts'].indexOf(S.view)>=0)render()}).catch(()=>{})}
 const A_FLT={all:['全部',()=>true],bro:['弟兄',p=>p.gender==='弟兄'],sis:['姊妹',p=>p.gender==='姊妹'],open:['開放推薦中',p=>p.status==='open'&&p.verified],talk:['交通中',p=>p.status==='talk'],pause:['暫停',p=>p.status==='pause'],
  pend:['等父老確認',p=>!p.verified],flag:['需確認',p=>!!p.flag],thin:['資料待補',p=>!p.birth||!p.edu],noelder:['沒有服事者',p=>!p.eName],self:['本人已綁定帳號',p=>!!p.acct]};
@@ -36,7 +37,7 @@ VIEWS.admin=()=>{
  <section class="card"><h2>${ic('heart')}推薦</h2><div class="row">${pill(S.set.recOpen?'ok':'warn',S.set.recOpen?'已開放：聖徒看得到推薦':'還沒開放：聖徒看到「準備中」')}<button class="btn sm ghost" data-go="weights">調整規則與開關</button></div><p class="small">${simulate(S.set)}</p></section>
  <section class="card"><h2>${ic('clock')}最近動態</h2><div class="tw"><table><tbody>${S.logs.slice(0,8).map(l=>`<tr><td class="nw">${esc(l.time)}</td><td class="nw">${esc(l.name||l.acct)}</td><td>${esc(l.action)} ${esc(l.target||'')}</td></tr>`).join('')||'<tr><td>還沒有紀錄</td></tr>'}</tbody></table></div><div><button class="btn sm ghost" data-go="logs">看全部紀錄</button></div></section>
  <section class="card"><h2>${ic('gear','b')}資料放在哪裏</h2><p class="small">所有資料都存在您 Google 雲端硬碟的私人試算表「適婚聖徒資料庫」，分成聖徒、父老、帳號、紀錄、設定幾個分頁。這個後台改的，就是那份試算表。</p>
-  <div class="row">${S.sheetUrl?`<a class="btn sm ghost" href="${esc(S.sheetUrl)}" target="_blank" rel="noopener">開啟試算表</a>`:''}<button class="btn sm ghost" data-act="asksheet">匯出成 Google 試算表</button><button class="btn sm ghost" data-act="export">下載全部聖徒資料（CSV）</button><button class="btn sm ghost" data-go="fields">看欄位說明</button></div></section>`;
+  <div class="row">${S.sheetUrl?`<a class="btn sm ghost" href="${esc(safeSheetUrl(S.sheetUrl))}" target="_blank" rel="noopener">開啟試算表</a>`:''}<button class="btn sm ghost" data-act="asksheet">匯出成 Google 試算表</button><button class="btn sm ghost" data-act="export">下載全部聖徒資料（CSV）</button><button class="btn sm ghost" data-go="fields">看欄位說明</button></div></section>`;
 };
 function saintFlags(p){return (p.verified?'':pill('warn','等確認'))+(p.flag?pill('warn','需確認'):'')+(!p.birth||!p.edu?pill('','資料待補'):'')+(p.acct?pill('ok','本人帳號'):'')}
 VIEWS.saints=()=>{
@@ -47,19 +48,19 @@ VIEWS.saints=()=>{
   <div class="chips">${Object.keys(A_FLT).map(k=>`<button class="chip" data-af="${k}" aria-pressed="${f.f===k}">${A_FLT[k][0]} ${cnt(k)}</button>`).join('')}</div>
   <div class="row"><button class="btn sm" data-act="newsaint">新增聖徒資料</button><button class="btn sm ghost" data-act="asksheet">匯出成 Google 試算表</button><button class="btn sm ghost" data-act="export">下載 CSV</button><span class="small">目前列出 ${list.length} 筆</span></div></section>
  <section class="card" style="padding:8px 10px"><div class="tw"><table><thead><tr><th>編號</th><th>姓名</th><th>年次</th><th>大區</th><th>服事父老</th><th>狀態</th><th>標記</th></tr></thead><tbody>
-  ${list.map(p=>`<tr class="click" data-open="${p.id}"><td class="nw"><span class="code">${esc(p.id)}</span></td><td class="nw">${esc(p.name||'（未填）')}${p.gender||''}</td><td>${esc(String(p.birth||'').slice(0,4))}</td><td>${esc(p.district||'')}</td><td class="nw">${esc(p.eName||'')}</td><td class="nw">${STATUS[p.status]||''}</td><td class="nw">${saintFlags(p)}</td></tr>`).join('')||'<tr><td colspan="7">沒有符合的資料。</td></tr>'}</tbody></table></div></section>`;
+  ${list.map(p=>`<tr class="click" data-open="${esc(p.id)}"><td class="nw"><span class="code">${esc(p.id)}</span></td><td class="nw">${esc(p.name||'（未填）')}${esc(p.gender||'')}</td><td>${esc(String(p.birth||'').slice(0,4))}</td><td>${esc(p.district||'')}</td><td class="nw">${esc(p.eName||'')}</td><td class="nw">${STATUS[p.status]||''}</td><td class="nw">${saintFlags(p)}</td></tr>`).join('')||'<tr><td colspan="7">沒有符合的資料。</td></tr>'}</tbody></table></div></section>`;
 };
 VIEWS.saint=()=>vDetail(S.saints.find(x=>x.id===S.sel),true);
 function adminDetailTop(p){
  const a=p.acct?acctOf(p.acct):null;
  return `<section class="card glow"><h2>${ic('gear')}管理</h2>
   ${p.flag?`<div class="note"><b>需確認：</b>${esc(p.flag)}</div>`:''}
-  <div class="row"><button class="btn sm" data-act="editsaint" data-id="${p.id}">編輯全部欄位</button>
-   <label class="small" for="stSel">狀態</label><select id="stSel" data-setstatus="${p.id}" style="width:auto;min-height:38px">${Object.keys(STATUS).map(k=>`<option value="${k}" ${p.status===k?'selected':''}>${STATUS[k]}</option>`).join('')}</select>
-   <button class="btn sm ${p.verified?'ghost':'gold'}" data-act="setverify" data-id="${p.id}" data-v="${p.verified?'0':'1'}">${p.verified?'改回未確認':'代父老確認'}</button>
-   <button class="btn sm danger" data-act="askdel" data-id="${p.id}">刪除</button></div>
-  <div class="row"><label class="small" for="mvSel">轉給其他父老服事</label><select id="mvSel" data-moveto="${p.id}" style="width:auto;min-height:38px"><option value="">${p.eName?esc(p.eName)+'（目前）':'（還沒有服事者）'}</option>${S.elders.filter(e=>e.name!==p.eName).map(e=>`<option value="${esc(e.name)}">${esc(e.name)}${esc(e.title||'')}</option>`).join('')}</select></div>
-  <div class="row"><span class="small">匯出這一位的資料</span><button class="btn sm ghost" data-act="xone" data-kind="png" data-id="${p.id}">存成圖片</button><button class="btn sm ghost" data-act="xone" data-kind="pdf" data-id="${p.id}">存成 PDF</button><button class="btn sm ghost" data-act="xone" data-kind="docx" data-id="${p.id}">存成 Word</button></div>
+  <div class="row"><button class="btn sm" data-act="editsaint" data-id="${esc(p.id)}">編輯全部欄位</button>
+   <label class="small" for="stSel">狀態</label><select id="stSel" data-setstatus="${esc(p.id)}" style="width:auto;min-height:38px">${Object.keys(STATUS).map(k=>`<option value="${k}" ${p.status===k?'selected':''}>${STATUS[k]}</option>`).join('')}</select>
+   <button class="btn sm ${p.verified?'ghost':'gold'}" data-act="setverify" data-id="${esc(p.id)}" data-v="${p.verified?'0':'1'}">${p.verified?'改回未確認':'代父老確認'}</button>
+   <button class="btn sm danger" data-act="askdel" data-id="${esc(p.id)}">刪除</button></div>
+  <div class="row"><label class="small" for="mvSel">轉給其他父老服事</label><select id="mvSel" data-moveto="${esc(p.id)}" style="width:auto;min-height:38px"><option value="">${p.eName?esc(p.eName)+'（目前）':'（還沒有服事者）'}</option>${S.elders.filter(e=>e.name!==p.eName).map(e=>`<option value="${esc(e.name)}">${esc(e.name)}${esc(e.title||'')}</option>`).join('')}</select></div>
+  <div class="row"><span class="small">匯出這一位的資料</span><button class="btn sm ghost" data-act="xone" data-kind="png" data-id="${esc(p.id)}">存成圖片</button><button class="btn sm ghost" data-act="xone" data-kind="pdf" data-id="${esc(p.id)}">存成 PDF</button><button class="btn sm ghost" data-act="xone" data-kind="docx" data-id="${esc(p.id)}">存成 Word</button></div>
   <dl class="kv small"><dt>資料來源</dt><dd>${esc(p.src||'')}</dd><dt>原填表時間</dt><dd>${esc(p.ts||'')}</dd><dt>最後更新</dt><dd>${esc(p.updated||'（匯入後沒有改過）')}</dd><dt>本人帳號</dt><dd>${a?esc(a.name)+'（'+esc(a.id)+'）':p.acct?'已綁定':'還沒有綁定'}</dd>${p.elderRaw?`<dt>服事者原填寫</dt><dd>${esc(p.elderRaw)}</dd>`:''}</dl></section>`;
 }
 function adminDetailBottom(p){
@@ -73,7 +74,7 @@ VIEWS.elders=()=>{
  ${extra.length?`<section class="card"><h2>${ic('users','b')}聖徒填了、還不在名單的服事者</h2>${extra.map(n=>`<div class="todo"><span>${esc(n)}</span><button class="btn sm soft" data-act="elderform" data-n="" data-new="${esc(n)}">加入名單</button></div>`).join('')}</section>`:''}
  <ul class="rows">${S.elders.map(e=>{const sv=served(e),ac=S.accounts.filter(a=>a.elder===e.name);return `<li><div class="row between"><span class="whon">${esc(e.name)}${esc(e.title||'')}</span><span class="row">${e.phone?'':pill('warn','缺電話')}${isAdmin()?(ac.length?pill('ok','已有帳號'):pill('','還沒登入')):''}</span></div>
   <div class="row">${tags([e.hall,e.phone,e.line?'LINE：'+e.line:''])}</div>
-  <div class="small">服事 ${sv.length} 位：${sv.map(p=>`<button class="btn link" data-open="${p.id}">${esc(p.id)}</button>`).join('、')||'（無）'}${e.note?'　備註：'+esc(e.note):''}</div>
+  <div class="small">服事 ${sv.length} 位：${sv.map(p=>`<button class="btn link" data-open="${esc(p.id)}">${esc(p.id)}</button>`).join('、')||'（無）'}${e.note?'　備註：'+esc(e.note):''}</div>
   <div class="row"><button class="btn sm ghost" data-act="elderform" data-n="${esc(e.name)}">編輯</button><button class="btn sm danger" data-act="askdelelder" data-n="${esc(e.name)}">移出名單</button></div></li>`}).join('')}</ul>`;
 };
 function elderForm(name,preset){
@@ -88,14 +89,14 @@ VIEWS.accounts=()=>`<section><h1>帳號與權限</h1><p class="lead">每個登�
  <ul class="rows">${S.accounts.map(a=>`<li><div class="row between"><span class="row">${a.picture?`<img class="ava" src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="ava">${esc((a.name||'?').slice(0,1))}</span>`}<b>${esc(a.name||'（沒有名稱）')}</b><span class="code">${esc(a.id)}</span></span>${pill(a.role==='admin'||a.role==='manager'?'talk':a.role==='elder'?'ok':'',ROLE_L[a.role]||a.role)}</div>
   <div class="row">${tags([a.email,a.googleSub?'Google':'',a.lineSub?'LINE':'',a.saintId?'聖徒 '+a.saintId:'',a.elder?'父老 '+a.elder:''])}</div>
   <div class="small">首次登入 ${esc(a.first||'')}　最近 ${esc(a.last||'')}　共 ${esc(a.count||0)} 次${a.note?'　備註：'+esc(a.note):''}</div>
-  <div class="row"><button class="btn sm ghost" data-act="acctform" data-id="${a.id}">設定</button>${a.id===S.user.id?'':`<button class="btn sm danger" data-act="askdelacct" data-id="${a.id}">刪除帳號</button>`}</div></li>`).join('')}</ul>`;
+  <div class="row"><button class="btn sm ghost" data-act="acctform" data-id="${esc(a.id)}">設定</button>${a.id===S.user.id?'':`<button class="btn sm danger" data-act="askdelacct" data-id="${esc(a.id)}">刪除帳號</button>`}</div></li>`).join('')}</ul>`;
 function acctForm(id){
  const a=acctOf(id);if(!a)return;
  openModal('設定帳號：'+(a.name||a.id),`<label class="lab" for="af_role">身分</label><select id="af_role">${['saint','elder','manager','admin'].map(k=>`<option value="${k}" ${a.role===k?'selected':''}>${ROLE_L[k]}</option>`).join('')}</select><p class="hint">聖徒：只看自己的資料。父老：瀏覽資料庫。管理者：管理全部聖徒與父老資料、匯出。站長：全部。</p>
   <label class="lab" for="af_elder">對應的父老（角色是父老時要選）</label><select id="af_elder"><option value="">（無）</option>${S.elders.map(e=>`<option ${a.elder===e.name?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
-  <label class="lab" for="af_saint">對應的聖徒資料</label><select id="af_saint"><option value="">（無）</option>${S.saints.map(p=>`<option value="${p.id}" ${a.saintId===p.id?'selected':''}>${esc(p.id)} ${esc(p.name||'（未填姓名）')}${p.gender||''} ${esc(String(p.birth||'').slice(0,4))}</option>`).join('')}</select>
+  <label class="lab" for="af_saint">對應的聖徒資料</label><select id="af_saint"><option value="">（無）</option>${S.saints.map(p=>`<option value="${esc(p.id)}" ${a.saintId===p.id?'selected':''}>${esc(p.id)} ${esc(p.name||'（未填姓名）')}${esc(p.gender||'')} ${esc(String(p.birth||'').slice(0,4))}</option>`).join('')}</select>
   <label class="lab" for="af_note">備註</label><input id="af_note" type="text" value="${esc(a.note||'')}">`,
-  `<button class="btn" type="button" data-act="saveacct" data-id="${a.id}">儲存</button>`);
+  `<button class="btn" type="button" data-act="saveacct" data-id="${esc(a.id)}">儲存</button>`);
 }
 VIEWS.weights=()=>{
  const st=S.wEdit||(S.wEdit=clone(S.set)),tot=Object.keys(W_LABEL).reduce((a,k)=>a+(+st.weights[k]||0),0);
@@ -153,7 +154,7 @@ VIEWS.visib=()=>{
 
 function exportCsv(){
  const cols=[['id','編號'],['status','狀態'],['verified','父老確認']].concat(FIELDS.filter(f=>f.ty!=='check'&&f.ty!=='photos').map(f=>[f.k,f.l.replace(/（.*?）/g,'')]),[['note','服事者備註'],['flag','需確認事項'],['src','資料來源'],['updated','最後更新']]);
- const cell=v=>{v=Array.isArray(v)?v.join('、'):v===true?'是':v===false?'否':v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'};
+ const cell=v=>{v=Array.isArray(v)?v.join('、'):v===true?'是':v===false?'否':v==null?'':String(v);if(/^[\s\u0000-\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const rows=[cols.map(c=>cell(c[1])).join(',')].concat(S.saints.map(p=>cols.map(c=>cell(c[0]==='status'?STATUS[p.status]:p[c[0]])).join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download='適婚聖徒資料_'+stamp(new Date()).slice(0,10).replace(/\//g,'')+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
@@ -182,7 +183,7 @@ async function adminAct(d,t){
   case 'savesettings':{const j=await api('adminSaveSettings',{settings:S.wEdit});S.set=j.settings;S.wEdit=null;S.wDirty=false;S.pub={verseText:S.set.verseText,verseRef:S.set.verseRef};render();toast('設定已儲存。');refreshLogs();break}
   case 'export':exportCsv();toast('已下載。這個檔案有個人資料，請妥善保管。');break;
   case 'asksheet':openModal('匯出成 Google 試算表',`<p>會另外建立一份新的 Google 試算表，放進全部 ${S.saints.length} 筆聖徒資料和 ${S.elders.length} 位父老（不含照片）。</p><p class="small">${isAdmin()?'試算表會存在您的 Google 雲端硬碟。':'試算表會以「只能檢視」分享到您登入用的 Google 帳號，Google 會寄一封通知信給您。'}裏面有姓名、電話和健康資料，請不要轉傳；用完可以直接刪掉，不影響網站。</p>`,'<button class="btn" type="button" data-act="dosheet">建立試算表</button>');break;
-  case 'dosheet':{t.disabled=true;t.textContent='建立中……';try{const j=await api('exportSheet');openModal('試算表建好了',`<p>已匯出 ${S.saints.length} 筆聖徒資料和 ${S.elders.length} 位父老。</p><p><a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener">開啟試算表</a></p><p class="small">這是匯出當下的一份副本，之後網站上的修改不會同步過去。</p>`);refreshLogs()}catch(e){openModal('沒有匯出成功',`<p>${esc(e.message)}</p><p class="small">也可以改按「下載 CSV」，再用 Google 試算表開啟。</p>`)}break}
+  case 'dosheet':{t.disabled=true;t.textContent='建立中……';try{const j=await api('exportSheet');openModal('試算表建好了',`<p>已匯出 ${S.saints.length} 筆聖徒資料和 ${S.elders.length} 位父老。</p><p><a class="btn" href="${esc(safeSheetUrl(j.url))}" target="_blank" rel="noopener">開啟試算表</a></p><p class="small">這是匯出當下的一份副本，之後網站上的修改不會同步過去。</p>`);refreshLogs()}catch(e){openModal('沒有匯出成功',`<p>${esc(e.message)}</p><p class="small">也可以改按「下載 CSV」，再用 Google 試算表開啟。</p>`)}break}
   case 'xone':{const p=S.saints.find(x=>x.id===d.id);if(!p)break;const lab=t.textContent;t.disabled=true;t.textContent='製作中……';
    try{await api('logExport',{id:p.id,kind:d.kind});if(!window.EXPORT)await loadScript('export.js?v='+VERSIONS[0][0]);
     let ph=[];if(p.photos&&p.photos.length){ph=S.photos[p.id]||(S.photos[p.id]=(await api('photos',{id:p.id})).photos)}

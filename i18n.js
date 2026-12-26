@@ -110,7 +110,7 @@ const D={
 '夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。':'Husband and wife learning their roles before the Lord: bearing with, appreciating and forgiving one another, without selfishness, with God first in the home.',
 '這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。':'These are links for now: “Open the original” opens the source page in a new tab (Simplified Chinese).',
 // 提示與錯誤
-'發生錯誤，請再試一次':'Something went wrong. Please try again.','發生錯誤':'Something went wrong','載入失敗':'Could not load','連線失敗，請檢查網路後再試一次':'Connection failed. Check your network and try again.',
+'發生錯誤，請再試一次':'Something went wrong. Please try again.','發生錯誤':'Something went wrong','載入失敗':'Could not load','連線失敗，請檢查網路後再試一次':'Connection failed. Check your network and try again.','連線逾時，請檢查網路後再試一次':'The connection timed out. Check your network and try again.','改善載入速度、操作便利性與資料保護。':'Improved loading speed, usability, and data protection.',
 'LINE 登入暫時無法使用，請改用 Google 或稍後再試。':'LINE sign-in is unavailable right now. Use Google or try again later.','沒有拿到 LINE 的登入資料，請再試一次。':'LINE did not return your sign-in. Please try again.',
 '這個檔案讀不出來，請換一張照片。':'This file could not be read. Please choose another photo.','這張照片處理不了，請換一張。':'This photo could not be processed. Please choose another.','請選照片檔。':'Please choose a photo.','照片已存好。':'Photo saved.','已刪除這張照片。':'Photo deleted.','刪除這張照片':'Delete this photo','刪除後無法復原。確定要刪除嗎？':'This cannot be undone. Delete it?','確定刪除':'Delete','取消':'Cancel','@照片載入中':'Loading photo','@放大的照片':'Enlarged photo',
 '辨識程式下載失敗，請檢查網路後再試一次。':'The recognition program could not be downloaded. Check your network and try again.','這個檔案讀不出來，請換一個檔案。':'This file could not be read. Please choose another file.','正在讀 Word 檔…':'Reading the Word file…','正在讀 PDF…':'Reading the PDF…',
