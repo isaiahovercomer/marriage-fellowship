@@ -1,6 +1,7 @@
 'use strict';
 /* 適婚聖徒交通平台：畫面與操作（聖徒、父老共用）。管理用的畫面另外放，確認身分後才載入。 */
 const VERSIONS=[
+ ['0.5.1','2026/12/26','信息選讀的《初信造就》第三十篇〈婚姻〉、第三十一篇〈擇配〉、第三十二篇〈夫婦〉轉成繁體，可以直接開啟閱讀；見證選集收錄「水深之處」六十一篇文字婚姻見證全文，並將九支 YouTube 夫婦專訪整理成文章，文末嵌入播放畫面，分成五類在站內閱讀。'],
  ['0.5.0','2026/12/26','兩種登入方式雙向綁定後，兩邊的帳號與聖徒資料會自動合併成一個帳號；站長可以查看每個人的完整使用紀錄，也能停權與恢復權限。'],
  ['0.4.2','2026/12/25','改善載入速度、操作便利性與資料保護。'],
  ['0.4.1','2026/12/25','見證選集分成四類，放上「水深之處」的婚姻見證：三十五篇文字見證的連結，和七支可以直接在這裏播放的夫婦專訪影片。'],
@@ -396,7 +397,7 @@ VIEWS.mine=()=>{
 };
 
 // ───────── 信息選讀／見證選集／說明 ─────────
-// links：先放連結的篇目，點了另開分頁到原來的網頁（不把全文複製到本站）
+// links：原本只放連結的篇目；已搬進本站的加上 id（資料檔 docs/<id>.json，用 tools/ezoe2doc.py 從原網頁轉成繁體），就可以在站內開啟閱讀
 const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事信息，供適婚聖徒與父老一同追求。',kind:'綱目與信息',
  // files：放在本站、可以直接閱讀的篇目（資料檔在 docs/，用 tools/docx2doc.py 從 Word 檔轉出來）
  files:{t:'青年聖徒在婚姻與擇配上應有的認識',items:[
@@ -404,53 +405,69 @@ const DOCS={vision:{t:'婚姻異象信息選讀',d:'關於婚姻異象的職事�
   {id:'yp-2',n:'（二）',d:'貳、擇偶上該有的認識'},
   {id:'yp-3',n:'（三）',d:'參、擇配上之題醒；肆、具體實行的路；伍、交往中應有的認識'}]},
  src:'《初信造就》',by:'倪柝聲',links:[
- {n:'第三十篇',t:'婚姻',d:'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。',u:'https://ezoe.work/books/2/2026-30.html'},
- {n:'第三十一篇',t:'擇配',d:'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。',u:'https://ezoe.work/books/2/2026-31.html'},
- {n:'第三十二篇',t:'夫婦',d:'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。',u:'https://ezoe.work/books/2/2026-32.html'}]},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證。',kind:'見證',
- // 文字見證只放篇名與連結（另開分頁到原網頁），影音見證嵌入原頻道的播放器；內文與逐字稿不複製到本站
+ {id:'cx-30',n:'第三十篇',t:'婚姻',d:'從聖經看婚姻的由來與意義，也談到守童身、與信徒結婚、離婚與再婚等實際的問題。',u:'https://ezoe.work/books/2/2026-30.html'},
+ {id:'cx-31',n:'第三十一篇',t:'擇配',d:'青年聖徒選擇配偶時該留意的幾方面：身體、家庭、年齡、性情、品格，以及是否同心奉獻給主。',u:'https://ezoe.work/books/2/2026-31.html'},
+ {id:'cx-32',n:'第三十二篇',t:'夫婦',d:'夫妻在主面前學習作丈夫、作妻子：彼此體恤、欣賞、赦免，不自私，讓神在家中居首位。',u:'https://ezoe.work/books/2/2026-32.html'}]},testimony:{t:'婚姻見證選集',d:'弟兄姊妹在主裏成家的見證，收錄「水深之處」文字與影音見證，可直接於本站閱讀。',kind:'見證',
  src:'水深之處',srcUrl:'https://www.luke54.org/',art:'https://www.luke54.org/articles/',
  groups:[
   {id:'wait',t:'等候與禱告',d:'還沒遇見那一位的時候，怎樣把婚姻交給主。',items:[
-   [37678,'等候到看見'],[37244,'如何在神面前求婚姻'],[37532,'不釣金龜婿，是求神的國神的義'],[36569,'高富帥我都不挑，你幫我挑'],
-   [38646,'因為神，我們發覺，對另一半的條件已經不再這麼重要了'],[39340,'集滿了五分之四的條件後，就決定是你了！'],[38315,'從「不結婚比較好」到「愛在我心懷」'],
-   [35533,'雖然我們甚麼都沒有，但我們甚麼都不缺'],[37531,'萬事都互相效力'],[41147,'教戰守則通通沒有用，只有靠主的話才有用']]},
+   [37678,'等候到看見'],[37244,'如何在神面前求婚姻'],[37532,'不釣金龜婿，是求神的國神的義'],
+   [36569,'高富帥我都不挑，你幫我挑'],[39340,'集滿了五分之四的條件後，就決定是你了！'],[38315,'從「不結婚比較好」到「愛在我心懷」'],
+   [35533,'雖然我們甚麼都沒有，但我們甚麼都不缺'],[37531,'萬事都互相效力'],[41147,'教戰守則通通沒有用，只有靠主的話才有用'],
+   [37622,'未婚姊妹在婚姻上如何讓神的旨意顯明'],[37095,'我在等待一個準備好進入婚姻的人'],[37094,'不是等太久，是在對的時間給你對的人'],
+   [37481,'我們尋求婚姻過程中的三點蒙恩（結婚十週年見證）'],[36553,'31歲前完成了終身大事：我的婚姻及家人得救見證']]},
   {id:'meet',t:'相遇與交往',d:'主怎樣豫備那一位，又怎樣帶領兩個人走到一起。',items:[
-   [39339,'原來我的鋼琴是為了妳學的'],[38647,'比我所求的更美：主為我豫備了新婦'],[37967,'她可能有一點點喜歡我'],[37521,'那個很有做麵包才華的好弟兄'],
-   [37399,'那個不死心的同事成為我親愛的弟兄'],[37398,'我想追求她，神卻同時給了我基督與她！'],[36734,'那個彈吉他而且愛我到底的弟兄'],[36731,'那個讓我心動的司琴姊妹'],
-   [36564,'她不會鋼琴，但她是主為我量身訂做的妻子'],[35653,'你願意成為我的終生活力伴嗎？'],[37630,'我們是這樣的彼此相遇：一對夫婦的婚姻見證'],[40721,'就把她娶回家吧：一個令人感動的婚姻見證'],
-   [37476,'木訥與偏執的完美結合'],[35299,'原來還是他：一段失去又得回的婚姻見證'],[44153,'眼睛未曾看見的豫備：在婚姻中學習向主敞開'],[37756,'吃醋沒有用，不如讓她來信主'],
-   [36612,'我竟也可以擁有幸福人生！'],[35643,'主耶穌的 Mission Impossible－I’m possible 妻子篇'],[35624,'主耶穌的 Mission Impossible－I’m possible 丈夫篇']]},
-  {id:'home',t:'成家以後',d:'結婚之後，在婚姻生活裏的學習。',items:[
-   [37939,'每天，擁抱對方一分鐘'],[37856,'基督徒結婚後可以做甚麼？'],[37902,'我們，在陽明山上成家了！'],[36770,'從兩個人到一個人的生活'],
-   [43457,'一對夫婦八年的婚姻見證：常新連於永恆'],[40696,'神為我所寫的最佳劇本：一個日本青年的婚姻見證']]}],
- videos:{id:'video',t:'影音見證',d:'「水深之處」頻道的夫婦專訪，點縮圖就在這裏播放。',items:[
+   [39339,'原來我的鋼琴是為了妳學的'],[38647,'比我所求的更美：主為我豫備了新婦'],[38648,'因為主耶穌，使大不相同的我們在祂裡面結為婚配'],
+   [37967,'她可能有一點點喜歡我'],[37521,'那個很有做麵包才華的好弟兄'],[37399,'那個不死心的同事成為我親愛的弟兄'],
+   [37398,'我想追求她，神卻同時給了我基督與她！'],[36734,'那個彈吉他而且愛我到底的弟兄'],[36731,'那個讓我心動的司琴姊妹'],
+   [36564,'她不會鋼琴，但她是主為我量身訂做的妻子'],[35653,'你願意成為我的終生活力伴嗎？'],[37630,'我們是這樣的彼此相遇：一對夫婦的婚姻見證'],
+   [40721,'就把她娶回家吧：一個令人感動的婚姻見證'],[37476,'木訥與偏執的完美結合'],[35299,'原來還是他：一段失去又得回的婚姻見證'],
+   [44153,'眼睛未曾看見的豫備：在婚姻中學習向主敞開'],[37756,'吃醋沒有用，不如讓她來信主'],[36612,'我竟也可以擁有幸福人生！'],
+   [35643,'主耶穌的 Mission Impossible－I’m possible 妻子篇'],[35624,'主耶穌的 Mission Impossible－I’m possible 丈夫篇'],[38161,'在祂，沒有難成的事'],
+   [38154,'茫茫網海中我們互許終身'],[37723,'婚姻這件事，我終於明白了－我們的結婚見證'],[37696,'嫁給他，不怕沒飯吃！'],
+   [37694,'沒自信的小夥子今天結婚了'],[37516,'讓我牽妳的手保護妳'],[37510,'誰說不配？主使我們彼此相配'],
+   [34118,'我們的結婚見證'],[37284,'神主宰的婚姻'],[35281,'一路上有你們陪伴：我的結婚見證'],
+   [35188,'浪子今天要成家：一篇回顧和感激的見證']]},
+  {id:'home',t:'成家以後',d:'結婚之後，在婚姻生活裏的學習與蒙恩。',items:[
+   [37939,'每天，擁抱對方一分鐘'],[37856,'基督徒結婚後可以做甚麼？'],[37902,'我們，在陽明山上成家了！'],
+   [36770,'從兩個人到一個人的生活'],[43457,'一對夫婦八年的婚姻見證：常新連於永恆'],[40696,'神為我所寫的最佳劇本：一個日本青年的婚姻見證'],
+   [36566,'他若不愛主，就不會愛我'],[36526,'嫁來台灣以後的事：一位新住民姊妹的蒙恩見證'],[36095,'放下佛經，改看聖經：一對夫妻的蒙恩見證'],
+   [34807,'真實的愛情：一個丈夫對早逝妻子的見證'],[29635,'沒有妳，我不知從何而愛：『彼此相愛』的見證'],[37558,'當了十幾年福音朋友的丈夫']]},
+  {id:'heal',t:'婚姻修復與更新',d:'走過衝突、裂痕或低谷，在主裏重新得著挽回與更新。',items:[
+   [37526,'從四分五裂到重新像個家'],[36598,'哦，那不肯放我之愛！從外遇的混亂中得拯救的見證'],[32963,'從異國之戀到婚姻的冰點'],
+   [32465,'出死入生享平安：夫妻生命改變的見證']]}],
+ videos:{id:'video',t:'影音見證',d:'「水深之處」頻道的夫婦專訪：已整理為去口語化文章並於文末嵌入播放畫面，也可直接點縮圖播放。',items:[
+  {v:'-BsGTDaDR_Q',n:'幸福到底誰能給？',s:'《你可以過得更好》EP19　專訪黨約翰夫婦',len:'17:32',doc:1},
+  {v:'-R-k913tCkY',n:'婚姻真是愛情的墳墓嗎？',s:'《你可以過得更好》EP26　專訪李明光夫婦',len:'18:35',doc:1},
+  {v:'KHTSCwJwx4k',n:'婚姻出現第三者還有救嗎',s:'《你可以過得更好》EP13　專訪趙賢弟兄夫婦',len:'15:41',doc:1},
+  {v:'_Apz7kty8YQ',n:'江湖大哥背後的女人（上）',s:'《你可以過得更好》EP14　專訪蔡承恩弟兄夫婦',len:'17:22',doc:1},
+  {v:'wNJLGHAeEYo',n:'高 IQ 夫妻婚姻也會出問題？',s:'【二胡談心 S2】EP7',len:'22:04',doc:1},
+  {v:'5WZ_aWm8Twk',n:'沈迷於酒精和牌桌的夫妻，該怎麼度過餘生？',s:'《你可以過得更好》EP33　專訪劉有龍弟兄夫婦',len:'20:09',doc:1},
+  {v:'iiXZp5urU0Y',n:'聖經和詩歌是我追求妻子的法寶',s:'《你可以過得更好》EP34　專訪楊明湖弟兄夫婦（上）',len:'24:48',doc:1},
+  {v:'azAZvOSND0o',n:'當宗教信仰成了我們結婚的難題',s:'《你可以過得更好》EP35　專訪楊明湖弟兄夫婦（下）',len:'25:47',doc:1},
+  {v:'CeJtYuya9WI',n:'從怨偶變佳偶的商人夫妻',s:'《你可以過得更好》EP76　專訪王志強弟兄夫婦',len:'45:23',doc:1},
   {v:'FTYobv1hkgc',n:'來自破碎家庭下的婚姻',s:'《你可以過得更好》EP9　專訪張明里弟兄夫婦',len:'22:36'},
-  {v:'-BsGTDaDR_Q',n:'幸福到底誰能給？',s:'《你可以過得更好》EP19　專訪黨約翰夫婦',len:'17:32'},
-  {v:'-R-k913tCkY',n:'婚姻真是愛情的墳墓嗎？',s:'《你可以過得更好》EP26　專訪李明光夫婦',len:'18:35'},
-  {v:'KHTSCwJwx4k',n:'婚姻出現第三者還有救嗎',s:'《你可以過得更好》EP13　專訪趙賢弟兄夫婦',len:'15:41'},
-  {v:'_Apz7kty8YQ',n:'江湖大哥背後的女人（上）',s:'《你可以過得更好》EP14　專訪蔡承恩弟兄夫婦',len:'17:22'},
-  {v:'Uvqx5eYqVMo',n:'失婚婦女的意外人生',s:'《你可以過得更好》EP3　專訪徐菲比女士',len:'19:42'},
-  {v:'wNJLGHAeEYo',n:'高 IQ 夫妻婚姻也會出問題？',s:'【二胡談心 S2】EP7',len:'22:04'}]}}};
+  {v:'Uvqx5eYqVMo',n:'失婚婦女的意外人生',s:'《你可以過得更好》EP3　專訪徐菲比女士',len:'19:42'}]}}};
 function vDocs(cat){
  const D=DOCS[cat];if(S.doc===cat)return vDoc(cat);if(S.doc)return vRead(cat,S.doc);
  if(D.groups)return vTestimony(cat,D);
  return `<section><h1>${D.t}</h1><p class="lead">${D.d}</p></section>
  ${isAdmin()?`<section class="card"><h2>${ic('book')}上傳內容</h2><p class="small">上傳功能下一版接上：支援 PDF、Word、TXT、網址，比照信息文字閱讀網頁的規則自動排版。</p></section>`:''}
  ${D.files?`<section class="card"><h2>${ic('book')}${D.files.t}</h2><ul class="rows">${D.files.items.map(f=>`<li class="lk"><b>${f.n}</b><p class="small">${f.d}</p><div><button class="btn sm" data-doc="${f.id}">開啟閱讀</button></div></li>`).join('')}</ul></section>`:''}
- ${D.links?`<section class="card"><h2>${ic('book')}${D.src}</h2><p class="small">${D.by}</p><ul class="rows">${D.links.map(l=>`<li class="lk"><b>${l.n}　${l.t}</b><p class="small">${l.d}</p><div><a class="btn sm ghost" href="${l.u}" target="_blank" rel="noopener">開啟原文</a></div></li>`).join('')}</ul><p class="small">這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。</p></section>`
+ ${D.links?`<section class="card"><h2>${ic('book')}${D.src}</h2><p class="small">${D.by}</p><ul class="rows">${D.links.map(l=>`<li class="lk"><b>${l.n}　${l.t}</b><p class="small">${l.d}</p><div>${l.id?`<button class="btn sm" data-doc="${l.id}">開啟閱讀</button> `:''}<a class="btn sm ghost" href="${l.u}" target="_blank" rel="noopener">開啟原文</a></div></li>`).join('')}</ul><p class="small">${D.links.every(l=>l.id)?'這幾篇已轉成繁體，放在本站：點「開啟閱讀」就在這裏閱讀；點「開啟原文」會另開分頁，到原來的網頁（簡體字）。':'這幾篇先放連結：點「開啟原文」會另開分頁，到原來的網頁閱讀（簡體字）。'}</p></section>`
  :`<section class="empty"><p><b>內容預備中</b></p><p class="small">上傳後，篇目會依序列在這裏。</p></section>`}
  ${isAdmin()||DEMO?`<ul class="rows"><li><div class="row between"><span><b>版面範例</b>　<span class="small">${D.kind}的排版樣式，內容為示意文字</span></span><button class="btn sm ghost" data-doc="${cat}">開啟</button></div></li></ul>`:''}`;
 }
-// 見證選集：分類瀏覽。文字見證連到原網頁，影音見證點了才載入播放器
+// 見證選集：分類瀏覽。文字見證與影音見證文章皆可直接在站內閱讀
 function vTestimony(cat,D){
  const cats=D.groups.concat([D.videos]),on=S.tcat&&cats.some(c=>c.id===S.tcat)?S.tcat:'',show=c=>!on||on===c.id;
  const chip=(id,t,n)=>`<button class="chip" data-act="tcat" data-c="${id}" aria-pressed="${on===id}">${t} ${n}</button>`;
  return `<section><h1>${D.t}</h1><p class="lead">${D.d}</p></section>
  <section style="display:grid;gap:10px"><div class="chips">${chip('','全部',cats.reduce((a,c)=>a+c.items.length,0))}${cats.map(c=>chip(c.id,c.t,c.items.length)).join('')}</div>
-  <p class="small">這些見證出自福音網站「<a href="${D.srcUrl}" target="_blank" rel="noopener">${D.src}</a>」和它的 YouTube 頻道。點篇名會另開分頁到原來的網頁閱讀；影片直接在這裏播放。</p></section>
- ${D.groups.filter(show).map(g=>`<section class="card"><h2>${ic('heart')}${g.t}</h2><p class="small">${g.d}</p><ul class="tlist" data-noi18n>${g.items.map(x=>`<li><a href="${D.art}${x[0]}" target="_blank" rel="noopener">${esc(x[1])}</a></li>`).join('')}</ul></section>`).join('')}
+  <p class="small">這些見證出自福音網站「<a href="${D.srcUrl}" target="_blank" rel="noopener">${D.src}</a>」和它的 YouTube 頻道。點篇名可直接在網站裏閱讀；影音見證也整理了逐字稿文章並在文末嵌入影片。</p></section>
+ ${D.groups.filter(show).map(g=>`<section class="card"><h2>${ic('heart')}${g.t}</h2><p class="small">${g.d}</p><ul class="tlist" data-noi18n>${g.items.map(x=>`<li><button type="button" class="tbtn" data-doc="t-${x[0]}">${esc(x[1])}</button></li>`).join('')}</ul></section>`).join('')}
  ${show(D.videos)?`<section class="card"><h2>${ic('sun')}${D.videos.t}</h2><p class="small">${D.videos.d}</p><div class="vgrid">${D.videos.items.map(x=>`<figure class="vid"><div class="vbox" data-noi18n>${S.vplay===x.v?`<iframe src="https://www.youtube-nocookie.com/embed/${x.v}?autoplay=1&rel=0" title="${esc(x.n)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`:`<button type="button" class="vplay" data-act="vplay" data-v="${x.v}" aria-label="播放：${esc(x.n)}"><img src="https://i.ytimg.com/vi/${x.v}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="vgo" aria-hidden="true"></span><span class="vlen">${x.len}</span></button>`}</div>
-   <figcaption data-noi18n><b>${esc(x.n)}</b><span class="small">${esc(x.s)}</span><a class="small" href="https://www.youtube.com/watch?v=${x.v}" target="_blank" rel="noopener">在 YouTube 開啟</a></figcaption></figure>`).join('')}</div></section>`:''}
+   <figcaption data-noi18n><b>${esc(x.n)}</b><span class="small">${esc(x.s)}</span><div class="vact">${x.doc?`<button type="button" class="btn sm" data-doc="v-${x.v}">閱讀文章</button>`:''}<a class="small" href="https://www.youtube.com/watch?v=${x.v}" target="_blank" rel="noopener">在 YouTube 開啟</a></div></figcaption></figure>`).join('')}</div></section>`:''}
  ${isAdmin()?`<section class="card"><h2>${ic('book')}上傳內容</h2><p class="small">自己的見證稿（Word、PDF、TXT）可以排成站內閱讀，上傳功能之後接上。</p></section>`:''}`;
 }
 function vDoc(cat){
@@ -472,7 +489,7 @@ function readerWrap(cat,body,cls){
  <div class="tools" role="group" aria-label="閱讀工具"><button class="btn sm ghost" data-rd="size" data-v="-2" aria-label="字縮小">A−</button><button class="btn sm ghost" data-rd="size" data-v="2" aria-label="字放大">A＋</button><button class="btn sm ghost" data-rd="font">${r.font==='ming'?'改楷體':'改明體'}</button><button class="btn sm ghost" data-rd="bg">換底色</button></div>
  <article class="reader ${cls||''} ${r.font==='kai'?'kai':''} ${r.bg==='paper'?'':r.bg}" style="font-size:${r.size}px" data-noi18n>${body}</article>`;
 }
-// 放在本站的信息：第一次開啟時才下載那一篇
+// 放在本站的信息與見證：第一次開啟時才下載那一篇
 S.docs={};
 function vRead(cat,id){
  const doc=S.docs[id],back=`<div><button class="btn sm ghost" data-act="back">回${DOCS[cat].t}</button></div>`;
@@ -480,7 +497,26 @@ function vRead(cat,id){
  if(doc===false){delete S.docs[id];return back+`<section class="card"><p>這一篇暫時讀不到，請檢查網路後再試一次。</p></section>`}
  if(!doc)return back+`<section class="card"><p class="small">讀取中……</p></section>`;
  const ol=(l,b)=>`<div class="ol ${l}"><span>${esc(b[1])}</span><span>${esc(b[2])}</span></div>`;
- return readerWrap(cat,doc.blocks.map(b=>b[0]==='ttl'?`<p class="ttl">${esc(b[2])}</p>`:b[0]==='lb'?`<p class="lb">${esc(b[2])}</p>`:b[0]==='o1'?ol('l1',b):b[0]==='o2'?ol('l2',b):b[0]==='o3'?ol('l3',b):`<p class="${b[0]==='sc'?'sc':'ds'}">${esc(b[2])}</p>`).join(''),'msg');
+ const isTest=doc.kind==='testimony';
+ const body=doc.blocks.map(b=>{
+  const t=b[0],v=esc(b[2]);
+  if(t==='ttl')return `<p class="ttl">${v}</p>`;
+  if(t==='ser')return `<p class="ser">${v}</p>`;
+  if(t==='sub')return `<p class="sub">${v}</p>`;
+  if(t==='lb')return `<p class="lb">${v}</p>`;
+  if(t==='o1')return ol('l1',b);
+  if(t==='o2')return ol('l2',b);
+  if(t==='o3')return ol('l3',b);
+  if(t==='sc')return `<p class="sc">${v}</p>`;
+  if(t==='qt')return `<p class="qt">${v}</p>`;
+  if(t==='pl')return `<p class="pl">${v}</p>`;
+  return `<p class="${isTest?'pl':'ds'}">${v}</p>`;
+ }).join('');
+ const vid=doc.video&&/^[A-Za-z0-9_-]{11}$/.test(doc.video.id)?doc.video:null;
+ const vidHtml=vid?`<div class="reader-video"><p class="sub">觀看見證影片</p><div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/${vid.id}?rel=0" title="${esc(vid.title||doc.title||'')}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="small" style="margin:8px 0 0">${esc(vid.sub||'')}${vid.len?'　('+esc(vid.len)+')':''}　<a href="https://www.youtube.com/watch?v=${vid.id}" target="_blank" rel="noopener">在 YouTube 開啟</a></p></div>`:'';
+ const srcOk=doc.sourceUrl&&/^https:\/\//.test(doc.sourceUrl);
+ const srcHtml=srcOk?`<div class="reader-src small">原文出處：${esc(doc.source||'水深之處')}　<a href="${esc(doc.sourceUrl)}" target="_blank" rel="noopener">查看原始連結</a></div>`:'';
+ return readerWrap(cat,body+vidHtml+srcHtml,isTest?'':'msg');
 }
 VIEWS.vision=()=>vDocs('vision');VIEWS.testimony=()=>vDocs('testimony');
 const hiddenList=()=>FIELDS.filter(f=>f.vis!=='t'&&f.ty!=='check'&&visOf(f)==='t').map(f=>f.l.replace(/（.*?）/g,''));

@@ -227,3 +227,11 @@ input::placeholder,textarea::placeholder{color:#68584f;opacity:1}
 .card{border:1px solid #eadfd1}
 body{overflow-x:hidden;overflow-wrap:break-word}
 @media(max-width:390px){.top{padding-inline:12px}.brand b{font-size:17px;white-space:normal}.brand small{letter-spacing:.1em}main{padding-inline:12px}.card{padding:16px}.topr{flex-shrink:0}}
+.tlist .tbtn{display:block;width:100%;text-align:left;background:none;border:0;padding:11px 26px 11px 2px;color:var(--ink);font:700 16.5px/1.55 var(--disp);position:relative;cursor:pointer}
+.tlist .tbtn::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border-top:2px solid var(--gold);border-right:2px solid var(--gold);transform:translateY(-50%) rotate(45deg)}
+.tlist .tbtn:hover,.tlist .tbtn:focus-visible{color:var(--olive-d);background:var(--olive-bg);border-radius:8px}
+.vact{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}
+.reader .qt{text-indent:0;margin:.7em 0;padding:.45em .9em;border-left:3px solid var(--gold);color:var(--olive-d);background:var(--olive-bg);border-radius:0 8px 8px 0}
+.reader-video{margin-top:1.8em;padding-top:1.2em;border-top:1px solid var(--line)}
+.reader-video .sub{margin-top:0}
+.reader-src{margin-top:1.4em;padding-top:.9em;border-top:1px solid var(--line);text-indent:0}

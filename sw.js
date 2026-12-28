@@ -1,6 +1,6 @@
 /* 僅快取同源靜態檔案，絕不快取 API 或個人資料。 */
-const CACHE='mf-v0.5.0';
-const ASSETS=['./','index.html','privacy.html','style.css?v=0.5.0','core.js?v=0.5.0','config.js?v=0.5.0','app.js?v=0.5.0','manifest.json','img/icon-192.png'];
+const CACHE='mf-v0.5.1';
+const ASSETS=['./','index.html','privacy.html','style.css?v=0.5.1','core.js?v=0.5.1','config.js?v=0.5.1','app.js?v=0.5.1','manifest.json','img/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('mf-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
