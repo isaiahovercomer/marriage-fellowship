@@ -71,8 +71,7 @@
       "X-Frame-Options": "warning",
       "Referrer-Policy": "warning"
     },
-    "missingFile": "warning",
-    "unsafeEval": "warning"
+    "missingFile": "warning"
   },
   "assets": {
     "severity": "warning",
